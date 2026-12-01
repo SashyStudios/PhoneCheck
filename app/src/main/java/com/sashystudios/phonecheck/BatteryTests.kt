@@ -54,7 +54,7 @@ object BatteryTests {
         DRAINING("⚠️", "Losing charge while plugged in"),
         SLOW("⚠️", "Charging slowly"),
         OK("✅", "Charging normally"),
-        FULL("✅", "Battery already full, so charging could not be judged")
+        FULL("✅", "Battery already full")
     }
 
     enum class StressVerdict(val icon: String, val title: String) {
@@ -77,6 +77,21 @@ object BatteryTests {
             mins < 48L * 60L -> "${mins / 60L} h ago"
             else -> "${mins / 1440L} days ago"
         }
+    }
+
+    fun hasReport(context: Context, key: String): Boolean = BatteryHistory.loadReport(context, key) != null
+
+    /** Reopens the full result of the last saved test. */
+    fun showSavedReport(activity: AppCompatActivity, key: String) {
+        val rep = BatteryHistory.loadReport(activity, key) ?: return
+        val body = "Run ${ageText(rep.t)}\n\n" + buildBody(rep.details, rep.steps)
+        showResultDialog(activity, rep.title, body) { }
+    }
+
+    /** Lines for the share text: what the last saved test saw. Null if none saved. */
+    fun reportShareLines(context: Context, key: String): List<String>? {
+        val rep = BatteryHistory.loadReport(context, key) ?: return null
+        return rep.details
     }
 
     /** One line for the main screen: "✅ Charging normally at 7.2 W (2 days ago)". Null if never run. */
@@ -416,7 +431,7 @@ object BatteryTests {
             } else {
                 CounterCheck(
                     "SCALE", ratio, integrated, counterDelta,
-                    String.format(Locale.US, "Counter Check failed: %.0f mAh flowed in but the charge counter rose %.0f mAh (%.0f%% as much). This phone's charge counter reads on a different scale, so PhoneCheck corrects its capacity figure.", integrated, counterDelta, ratio * 100.0)
+                    String.format(Locale.US, "Counter Check did not match: %.0f mAh flowed in but the charge counter rose %.0f mAh (%.0f%% as much). This phone's charge counter reads on a different scale, so PhoneCheck corrects its capacity figure.", integrated, counterDelta, ratio * 100.0)
                 )
             }
         }
@@ -507,6 +522,12 @@ object BatteryTests {
             val steps = result.steps.toMutableList()
             if (result.finding != ChargeFinding.FULL) steps.addAll(pathAdvice(activity))
             val title = "${result.finding.icon} ${result.finding.title}"
+            if (result.finding != ChargeFinding.FULL) {
+                BatteryHistory.saveReport(
+                    activity, result.path,
+                    BatteryHistory.SavedReport(System.currentTimeMillis(), title, result.details, steps)
+                )
+            }
             showResultDialog(activity, title, buildBody(result.details, steps)) { onFinished() }
         }
 
@@ -570,6 +591,54 @@ object BatteryTests {
                 details.add(String.format(Locale.US, "Average charging power %.1f W (peak %.1f W).", avgW, peakW ?: avgW))
             } else if (everPlugged && avgMa != null) {
                 details.add(String.format(Locale.US, "Average current into the battery %d mA.", Math.round(avgMa)))
+            }
+            val etaMah = BatteryDiagnostics.getRatedMah(activity) ?: BatteryDiagnostics.configuredMah(activity)
+            if (everPlugged && avgMa != null && avgMa > 20.0 && etaMah != null && endLevel in 0..99) {
+                val hoursToFull = etaMah * (100 - endLevel) / 100.0 / avgMa
+                val eta = when {
+                    hoursToFull < 1.0 -> String.format(Locale.US, "about %d minutes", Math.round(hoursToFull * 60.0))
+                    hoursToFull < 48.0 -> String.format(Locale.US, "about %.1f hours", hoursToFull)
+                    else -> String.format(Locale.US, "about %.1f days", hoursToFull / 24.0)
+                }
+                val slowNote = if (hoursToFull > 24.0) " That is far slower than a healthy charger and cable, so suspect the cable, charger or port." else " Real charging slows down near full, so the true time is a bit longer."
+                details.add("At this speed, charging from $endLevel% to 100% would take $eta.$slowNote")
+            }
+            // Speed relative to battery size, power source, screen note and best-seen comparison.
+            if (everPlugged && avgMa != null && avgMa > 20.0 && etaMah != null && etaMah > 0.0) {
+                val pctPerHour = avgMa / etaMah * 100.0
+                details.add(String.format(Locale.US, "Charging speed: about %d%% of the battery per hour.", Math.round(pctPerHour)))
+                if (path == "wired" && startLevel in 0 until 80 && finding != ChargeFinding.FULL) {
+                    val usbOnly = lastSeenPlug != 0 &&
+                        (lastSeenPlug and BatteryManager.BATTERY_PLUGGED_AC) == 0 &&
+                        (lastSeenPlug and BatteryManager.BATTERY_PLUGGED_USB) != 0
+                    when {
+                        pctPerHour < 20.0 -> details.add("That is very slow. Typical causes are a computer USB port, a weak adapter, a worn cable, or a dirty port.")
+                        pctPerHour < 45.0 -> details.add("That is an ordinary speed, in line with a basic charger. A faster charger and cable may fill the battery quicker if your phone supports it.")
+                        else -> details.add("That is a fast charging speed.")
+                    }
+                    if (usbOnly && pctPerHour < 45.0) {
+                        details.add("Android reports a USB connection rather than a wall adapter, which usually means a computer port or a basic adapter.")
+                    }
+                }
+                details.add("The screen is on during this test and uses some power, so charging with the screen off can be a bit faster.")
+            }
+            if (everPlugged && avgW != null && startLevel in 0 until 70 && finding != ChargeFinding.FULL && finding != ChargeFinding.NOT_CHARGING && finding != ChargeFinding.DRAINING) {
+                val peakKey = "peakw_$path"
+                val prevPeak = BatteryHistory.loadTest(activity, peakKey)
+                val prevW = prevPeak?.value
+                if (prevW != null && prevW > 0.0) {
+                    if (avgW < prevW * 0.6) {
+                        details.add(String.format(Locale.US, "This phone has charged at %.1f W before on this path. Right now it is getting %.1f W, so the charger, cable or port is holding it back.", prevW, avgW))
+                    } else {
+                        details.add(String.format(Locale.US, "This is close to the best speed seen so far on this phone (%.1f W).", maxOf(prevW, avgW)))
+                    }
+                }
+                if (prevW == null || avgW > prevW) {
+                    BatteryHistory.saveTest(
+                        activity, peakKey,
+                        BatteryHistory.TestRecord(System.currentTimeMillis(), "PEAK", avgW, "")
+                    )
+                }
             }
             details.add("Connection drops: $drops. Charging on/off flips: $flaps.")
             val tempText = if (tempC != null) String.format(Locale.US, ", %.1f°C", tempC) else ""
@@ -879,6 +948,12 @@ object BatteryTests {
                 )
             }
             val title = "${r.verdict.icon} ${r.verdict.title}"
+            if (r.verdict != StressVerdict.ABORTED) {
+                BatteryHistory.saveReport(
+                    activity, "stress",
+                    BatteryHistory.SavedReport(System.currentTimeMillis(), title, r.details, r.steps)
+                )
+            }
             showResultDialog(activity, title, buildBody(r.details, r.steps)) { onFinished() }
         }
 
@@ -965,7 +1040,7 @@ object BatteryTests {
                 StressVerdict.UNDETERMINED -> {
                     if (deltaMa < 400.0) steps.add("The load did not raise the current enough, or this phone reports current too coarsely, so the sag could not be measured.")
                     if (distinctV < 2) steps.add("This phone's voltage reading did not update during the test, so the sag could not be measured.")
-                    steps.add("Try again with background apps closed. Some phones simply do not expose fast enough readings.")
+                    steps.add("Try again with background apps closed. Some phones and tablets cannot show the change, because the screen's own draw can hide the test load. That is a limit of the test, not a sign of a fault.")
                 }
                 StressVerdict.ABORTED -> {
                     steps.add("Run the test again.")

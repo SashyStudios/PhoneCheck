@@ -18,6 +18,7 @@ object BatteryHistory {
     private const val PREFS_NAME = "phonecheck_prefs"
     private const val KEY_SNAPSHOTS = "battery_snapshots_v1"
     private const val KEY_TESTS = "battery_tests_v1"
+    private const val KEY_REPORTS = "battery_reports_v1"
     private const val KEY_UNIT = "current_unit_v1"   // 0 unknown, 1 microamps, 2 milliamps
     private const val KEY_SIGN = "current_sign_v1"   // 0 unknown, 1 positive means charging, -1 inverted
     private const val KEY_BASE_MAH = "baseline_full_mah_v1"
@@ -63,6 +64,9 @@ object BatteryHistory {
     data class Baseline(val fullMah: Double, val t: Long, val fromFit: Boolean)
 
     data class TestRecord(val t: Long, val finding: String, val value: Double, val note: String)
+
+    /** The full result of a test (title, what it saw, what to try), kept so it can be reopened later. */
+    data class SavedReport(val t: Long, val title: String, val details: List<String>, val steps: List<String>)
 
     data class Summary(
         val snapshotCount: Int,
@@ -251,6 +255,41 @@ object BatteryHistory {
         val safeValue = if (rec.value.isNaN() || rec.value.isInfinite()) 0.0 else rec.value
         obj.put(key, JSONObject().put("t", rec.t).put("f", rec.finding).put("v", safeValue).put("n", rec.note))
         p.edit().putString(KEY_TESTS, obj.toString()).apply()
+    }
+
+    fun saveReport(context: Context, key: String, rep: SavedReport) {
+        val p = prefs(context)
+        val obj = try {
+            JSONObject(p.getString(KEY_REPORTS, "{}") ?: "{}")
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        obj.put(
+            key,
+            JSONObject()
+                .put("t", rep.t)
+                .put("title", rep.title)
+                .put("d", JSONArray(rep.details))
+                .put("s", JSONArray(rep.steps))
+        )
+        p.edit().putString(KEY_REPORTS, obj.toString()).apply()
+    }
+
+    fun loadReport(context: Context, key: String): SavedReport? {
+        val s = prefs(context).getString(KEY_REPORTS, null) ?: return null
+        return try {
+            val o = JSONObject(s).optJSONObject(key) ?: return null
+            val d = o.optJSONArray("d") ?: JSONArray()
+            val st = o.optJSONArray("s") ?: JSONArray()
+            SavedReport(
+                o.optLong("t"),
+                o.optString("title"),
+                (0 until d.length()).map { d.optString(it) },
+                (0 until st.length()).map { st.optString(it) }
+            )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun loadTest(context: Context, key: String): TestRecord? {

@@ -658,9 +658,11 @@ class MainActivity : AppCompatActivity() {
         buildDiagnosticsSection(container, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
         container.addView(makeDivider())
 
-        // SEEKSHOT CALLOUT
-        container.addView(makeSeekShotCallout())
-        container.addView(makeDivider())
+        // SEEKSHOT CALLOUT (hidden until SeekShot is ready to be advertised; set showSeekShotCallout to true to bring it back)
+        if (showSeekShotCallout) {
+            container.addView(makeSeekShotCallout())
+            container.addView(makeDivider())
+        }
 
         // BUTTONS
         shareText.append("\n📱 Checked with PhoneCheck by Sashy Studios\nsashystudios.com\n")
@@ -866,9 +868,22 @@ class MainActivity : AppCompatActivity() {
 
         // Charging doctor: guided tests and what they found
         container.addView(makeSectionSubHeader("Charging Doctor"))
-        container.addView(makeRow("Wired Test", BatteryTests.describeRecord(this, "wired") ?: "Not run yet"))
-        container.addView(makeRow("Wireless Test", BatteryTests.describeRecord(this, "wireless") ?: "Not run yet"))
-        container.addView(makeRow("Stress Test", BatteryTests.describeRecord(this, "stress") ?: "Not run yet"))
+        for ((label, key) in listOf("Wired Test" to "wired", "Wireless Test" to "wireless", "Stress Test" to "stress")) {
+            val summary = BatteryTests.describeRecord(this, key)
+            val canReopen = summary != null && BatteryTests.hasReport(this, key)
+            val shown = if (canReopen) "$summary  (tap for details)" else (summary ?: "Not run yet")
+            val testRow = makeRow(label, shown, true, summary ?: "Not run yet")
+            if (canReopen) {
+                (testRow.getChildAt(1) as TextView).setTextColor(Color.parseColor("#00AAFF"))
+                testRow.setOnClickListener { BatteryTests.showSavedReport(this, key) }
+            }
+            container.addView(testRow)
+            BatteryTests.reportShareLines(this, key)?.forEach { line ->
+                val entry = "  - $line\n"
+                shareText.append(entry)
+                if (currentSection.isNotEmpty()) sectionTexts[currentSection]?.append(entry)
+            }
+        }
         BatteryTests.pathAdvice(this).forEach { container.addView(makeRow("Finding", it)) }
         container.addView(buildBatteryButtons())
 
@@ -917,7 +932,7 @@ class MainActivity : AppCompatActivity() {
             container.addView(makeRow("Time Left at This Draw", r.hoursLeft?.let { "%.1f hours".format(java.util.Locale.US, it) } ?: "Not available"))
             container.addView(makeRow("Drain Check", when {
                 r.currentMa == null -> "Not available"
-                r.heavyDrain -> "⚠️ Heavy"
+                r.heavyDrain -> "⚠️ High right now (screen on)"
                 else -> "✅ Normal"
             }))
         } else {
@@ -1140,6 +1155,8 @@ class MainActivity : AppCompatActivity() {
         gravity = android.view.Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
+
+    private val showSeekShotCallout = false
 
     private fun makeSeekShotCallout(): LinearLayout {
         return LinearLayout(this).apply {
