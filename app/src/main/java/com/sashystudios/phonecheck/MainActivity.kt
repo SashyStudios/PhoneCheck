@@ -786,11 +786,16 @@ class MainActivity : AppCompatActivity() {
             else if (cam.id !in allPhysicalIds) lensIds.add(cam.id)
         }
         container.addView(makeRow("Camera IDs reported by the phone", "${cameras.size}"))
-        container.addView(makeRow("Physical lenses found", "${lensIds.size}"))
-        container.addView(makeNote("Phones can hide some lenses from apps, so this may be fewer than the phone really has."))
-        shareText.append("Phones can hide some lenses from apps, so this may be fewer than the phone really has.\n")
+        container.addView(makeRow("Lens entries reported", "${lensIds.size}"))
+        val noteText = "This is what the phone reports. Phones can hide real lenses and list extra entries, so it may differ from the real number."
+        container.addView(makeNote(noteText))
+        val hideNote = "$noteText\n"
+        shareText.append(hideNote)
+        if (currentSection.isNotEmpty()) sectionTexts[currentSection]?.append(hideNote)
         for (cam in cameras) {
             try {
+                // Physical lenses print under their logical camera, never as separate top-level cameras
+                if (!cam.isLogical && cam.id in allPhysicalIds) continue
                 if (cam.error) { container.addView(makeRow("Camera ${cam.id}", "Error reading specs")); continue }
                 val logicalTag = if (cam.isLogical) " · Logical camera" else ""
                 addCameraDetails(container, cam, "Camera ${cam.id} (${cam.facingStr})$logicalTag", "\nCamera ${cam.id} (${cam.facingStr})${if (cam.isLogical) " - Logical camera" else ""}\n")
@@ -805,6 +810,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun addCameraDetails(container: LinearLayout, cam: CameraData, title: String, shareTitle: String) {
         run {
+            // Share header; the rows below reach the share text once, via makeRow
+            shareText.append(shareTitle)
+            if (currentSection.isNotEmpty()) sectionTexts[currentSection]?.append(shareTitle)
             container.addView(makeSectionSubHeader(title))
             // Optics
             container.addView(makeRow("Aperture", cam.apertureStr))
@@ -839,23 +847,6 @@ class MainActivity : AppCompatActivity() {
             container.addView(makeRow("Capabilities", cam.capabilitiesStr))
             container.addView(makeRow("Hardware Level", cam.hardwareLevel))
 
-            // Share log — full detail
-            shareText.append(shareTitle)
-            shareText.append("  Aperture: ${cam.apertureStr} | Focal: ${cam.focalStr} | OIS: ${if (cam.hasOis) "Yes" else "No"}\n")
-            shareText.append("  Min Focus: ${cam.minFocusStr} | Flash: ${if (cam.hasFlash) "Yes" else "No"}\n")
-            shareText.append("  Sensor Pixel Array (Default mode): ${cam.sensorPixelArrayStr} (${cam.sensorArrayMp})\n")
-            if (cam.fullSensorStr.isNotEmpty()) shareText.append("  Full sensor: ${cam.fullSensorStr}\n")
-            shareText.append("  Physical Size: ${cam.physicalSizeStr}\n")
-            shareText.append("  JPEG Max: ${cam.maxResStr} (${cam.maxMp})\n")
-            if (cam.rawMaxResStr != "N/A") shareText.append("  RAW Max: ${cam.rawMaxResStr} (${cam.rawMaxMp})\n")
-            shareText.append("  ISO: ${cam.isoRangeStr} | Exposure: ${cam.exposureRangeStr}\n")
-            shareText.append("  Max FPS: ${cam.maxFps}fps\n")
-            shareText.append("  High Speed: ${cam.highSpeedStr}\n")
-            shareText.append("  Zoom: ${cam.zoomRangeStr} | Digital: ${cam.maxDigitalZoomStr}\n")
-            shareText.append("  AF: ${cam.afModesStr}\n")
-            shareText.append("  Formats: ${cam.supportedFormatsStr}\n")
-            shareText.append("  Capabilities: ${cam.capabilitiesStr}\n")
-            shareText.append("  Hardware Level: ${cam.hardwareLevel}\n")
         }
     }
 
