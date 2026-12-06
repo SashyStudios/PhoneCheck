@@ -1023,7 +1023,7 @@ class MainActivity : AppCompatActivity() {
         val historyText = if (h.estimate != null) {
             "${h.snapshotCount} saved, capacity fit active"
         } else {
-            "${h.snapshotCount} saved (${h.usablePoints} of ${BatteryHistory.MIN_POINTS_FOR_FIT} usable, ${h.usableSpread}% of ${BatteryHistory.MIN_SPREAD_FOR_FIT}% charge spread)"
+            "${h.snapshotCount} saved (" + (if (h.usablePoints >= BatteryHistory.MIN_POINTS_FOR_FIT) "${h.usablePoints} usable (${BatteryHistory.MIN_POINTS_FOR_FIT} needed)" else "${h.usablePoints} of ${BatteryHistory.MIN_POINTS_FOR_FIT} usable") + ", " + (if (h.usableSpread >= BatteryHistory.MIN_SPREAD_FOR_FIT) "${h.usableSpread}% charge spread (${BatteryHistory.MIN_SPREAD_FOR_FIT}% needed)" else "${h.usableSpread}% of ${BatteryHistory.MIN_SPREAD_FOR_FIT}% charge spread") + ")"
         }
         container.addView(makeRow("History Readings", historyText))
         container.addView(makeRow("Wear Trend", r.wearTrend ?: "Needs a capacity estimate"))

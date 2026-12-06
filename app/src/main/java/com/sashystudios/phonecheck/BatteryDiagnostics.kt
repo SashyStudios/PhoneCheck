@@ -126,6 +126,12 @@ object BatteryDiagnostics {
     // A Counter Check scale correction is only believed if it lands in this range of the rated capacity
     private const val SCALE_FIX_MIN_PCT = 50.0
     private const val SCALE_FIX_MAX_PCT = 125.0
+    // Pooled counter rise needed before a corrected capacity may decide a wear verdict
+    private const val COUNTER_POOL_MIN_RISE_MAH = 150.0
+
+    /** "3 Charging Tests, 212 mAh of charge" for the pooled Counter Check */
+    private fun poolBasis(tests: Int, riseMah: Double): String =
+        String.format(Locale.US, "%d Charging Test%s, %.0f mAh of counter rise", tests, if (tests == 1) "" else "s", riseMah)
     private const val WORN_MIN_PCT = 60
 
     private const val CYCLES_NORMAL_AGING = 500
@@ -239,8 +245,15 @@ object BatteryDiagnostics {
         val energyMismatch = counterConsistent == false
 
         // Counter Check from the Charging Test: current flowing in versus how far the counter moved
-        val ccRecSaved = BatteryHistory.loadTest(context, "counter")
-            ?.takeIf { (it.finding == "MATCH" || it.finding == "SCALE") && System.currentTimeMillis() - it.t <= COUNTER_CHECK_MAX_AGE_MS }
+        // The last 5 valid tests on the path tested most recently are pooled: total counter rise divided by
+        // total current in, so a few noisy single tests average out.
+        val ccPool = BatteryHistory.counterPool(context, COUNTER_CHECK_MAX_AGE_MS)
+        val ccRecSaved: BatteryHistory.TestRecord? = ccPool?.let {
+            BatteryHistory.TestRecord(
+                it.lastT, if (it.ratio >= 0.80 && it.ratio <= 1.25) "MATCH" else "SCALE", it.ratio,
+                String.format(Locale.US, "%.1f mAh in, %.1f mAh counter", it.inMah, it.riseMah)
+            )
+        }
         // Plausibility guard, applied where the saved ratio is used (so a bad ratio already stored is ignored too):
         // a scale correction must give a capacity between 50% and 125% of rated, otherwise the check is
         // treated as inconclusive, exactly as if it had not been run.
@@ -262,6 +275,13 @@ object BatteryDiagnostics {
             Math.round(correctedFullMah * 100.0 / ratedMah).toInt()
         } else null
         val useCorrected = correctedPct != null && correctedPct >= NORMAL_MIN_PCT
+        // Thin evidence: until the pooled counter rise is big enough, a corrected figure may show but cannot
+        // decide a Normal aging / Worn / Problem verdict. Those map to "unconfirmed" (run another Charging Test).
+        // A corrected figure that would read Healthy is still allowed.
+        val poolTests = ccPool?.tests ?: 0
+        val poolRiseMah = ccPool?.riseMah ?: 0.0
+        val thinEvidence = counterScaleOff && ccPool != null && poolRiseMah < COUNTER_POOL_MIN_RISE_MAH
+        val correctedHeld = useCorrected && thinEvidence && correctedPct != null && correctedPct < HEALTHY_MIN_PCT
         val gaugeSuspect = energyMismatch || (counterScaleOff && !useCorrected)
 
         // A low reading from one counter value is not believed unless something backs it up: a passed
@@ -277,15 +297,15 @@ object BatteryDiagnostics {
         // Same case, but the battery is too full for a Charging Test to produce a Counter Check result
         val needsLowerStart = needsTest && levelPct >= COUNTER_CHECK_MAX_START_PCT
         val capacityForVerdict: Int? = when {
-            gaugeSuspect || lowUnconfirmed || highUnconfirmed -> null
+            gaugeSuspect || lowUnconfirmed || highUnconfirmed || correctedHeld -> null
             useCorrected -> correctedPct?.coerceAtMost(100)
             else -> capacityPct?.coerceAtMost(100)
         }
         val trackedFullMah: Double? = if (counterMatch || counterScaleOff) null else BatteryHistory.counterTracksLevel(context)
         val counterCheckText: String? = when {
             energyMismatch -> "⚠️ Charge and energy counters disagree"
-            counterScaleOff && ccRec != null -> String.format(Locale.US, "ℹ️ Counter moves %.0f%% as much as the current, so PhoneCheck corrects for it", ccRec.value * 100.0)
-            counterMatch && ccRec != null -> String.format(Locale.US, "✅ Matches the current flowing in (ratio %.2f)", ccRec.value)
+            counterScaleOff && ccRec != null -> String.format(Locale.US, "ℹ️ Counter moves %.0f%% as much as the current, so PhoneCheck corrects for it (%s)", ccRec.value * 100.0, poolBasis(poolTests, poolRiseMah))
+            counterMatch && ccRec != null -> String.format(Locale.US, "✅ Matches the current flowing in (ratio %.2f, %s)", ccRec.value, poolBasis(poolTests, poolRiseMah))
             counterConsistent == true -> "✅ Charge and energy counters agree"
             else -> "Not tested yet. Run a Charging Test while plugged in."
         }
@@ -357,7 +377,10 @@ object BatteryDiagnostics {
             } else {
                 reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $correctedPct%.")
             }
-            reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number"))
+            reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that and is based on %s. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number", poolBasis(poolTests, poolRiseMah)))
+            if (thinEvidence) {
+                reasons.add(String.format(Locale.US, "That is still thin evidence (the counter has risen only %.0f mAh across these tests, and PhoneCheck wants at least %.0f mAh before judging wear from it), so run another Charging Test to confirm.", poolRiseMah, COUNTER_POOL_MIN_RISE_MAH))
+            }
         } else if (needsLowerStart) {
             reasons.add("To measure how much charge this battery holds, PhoneCheck needs a Charging Test that starts below $COUNTER_CHECK_MAX_START_PCT%. Your battery is at $levelPct% now, so it can't be measured yet. Use the phone until it drops below $COUNTER_CHECK_MAX_START_PCT%, then run the Charging Test.")
         } else if (needsTest) {
@@ -494,7 +517,7 @@ object BatteryDiagnostics {
             (capacityForVerdict != null && capacityForVerdict < HEALTHY_MIN_PCT) || cyclesAging || stressElevated -> Verdict.NORMAL_AGING
             capacityForVerdict != null -> Verdict.HEALTHY
             needsTest -> Verdict.NEEDS_TEST
-            lowUnconfirmed || highUnconfirmed || (counterScaleOff && !useCorrected) -> Verdict.UNCONFIRMED
+            lowUnconfirmed || highUnconfirmed || correctedHeld || (counterScaleOff && !useCorrected) -> Verdict.UNCONFIRMED
             else -> Verdict.NOT_ENOUGH_DATA
         }
 
@@ -566,7 +589,7 @@ object BatteryDiagnostics {
             impliedVolts = impliedVolts,
             counterConsistent = counterConsistent,
             counterCheckText = counterCheckText,
-            capacityUnconfirmed = lowUnconfirmed || highUnconfirmed || (counterScaleOff && !useCorrected),
+            capacityUnconfirmed = lowUnconfirmed || highUnconfirmed || correctedHeld || (counterScaleOff && !useCorrected),
             capacityNeedsTest = needsTest,
             capacityNeedsLowerStart = needsLowerStart,
             capacityCorrected = useCorrected,

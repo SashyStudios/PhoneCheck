@@ -56,7 +56,8 @@ object BatteryTests {
         DRAINING("⚠️", "Losing charge while plugged in"),
         SLOW("⚠️", "Charging slowly"),
         OK("✅", "Charging normally"),
-        FULL("✅", "Battery already full")
+        FULL("✅", "Battery already full"),
+        REMOVED("ℹ️", "The charger was removed before the test finished")
     }
 
     enum class StressVerdict(val icon: String, val title: String) {
@@ -126,7 +127,7 @@ object BatteryTests {
             when (ChargeFinding.valueOf(r.finding)) {
                 ChargeFinding.OK, ChargeFinding.SLOW -> 1
                 ChargeFinding.NO_POWER, ChargeFinding.FLAKY, ChargeFinding.NOT_CHARGING, ChargeFinding.DRAINING -> -1
-                ChargeFinding.FULL -> 0
+                ChargeFinding.FULL, ChargeFinding.REMOVED -> 0
             }
         } catch (e: Exception) {
             0
@@ -555,25 +556,27 @@ object BatteryTests {
             val result = buildResult()
             counterResult?.let { c ->
                 if (c.finding != "INCONCLUSIVE") {
-                    BatteryHistory.saveTest(
-                        activity, "counter",
-                        BatteryHistory.TestRecord(
-                            System.currentTimeMillis(), c.finding, c.ratio,
-                            String.format(Locale.US, "%.1f mAh in, %.1f mAh counter", c.integratedMah, c.counterMah)
+                    // Kept per path; the last 5 valid tests are pooled when the result is used
+                    val levels = samples.map { it.level }.filter { it >= 0 }
+                    BatteryHistory.addCounterTest(
+                        activity, result.path,
+                        BatteryHistory.CounterTest(
+                            System.currentTimeMillis(), c.integratedMah, c.counterMah,
+                            levels.firstOrNull() ?: -1, levels.lastOrNull() ?: -1
                         )
                     )
                 }
             }
-            if (result.finding != ChargeFinding.FULL) {
+            if ((result.finding != ChargeFinding.FULL && result.finding != ChargeFinding.REMOVED)) {
                 BatteryHistory.saveTest(
                     activity, result.path,
                     BatteryHistory.TestRecord(System.currentTimeMillis(), result.finding.name, result.avgWatts ?: 0.0, "")
                 )
             }
             val steps = result.steps.toMutableList()
-            if (result.finding != ChargeFinding.FULL) steps.addAll(pathAdvice(activity))
+            if ((result.finding != ChargeFinding.FULL && result.finding != ChargeFinding.REMOVED)) steps.addAll(pathAdvice(activity))
             val title = "${result.finding.icon} ${result.finding.title}"
-            if (result.finding != ChargeFinding.FULL) {
+            if ((result.finding != ChargeFinding.FULL && result.finding != ChargeFinding.REMOVED)) {
                 BatteryHistory.saveReport(
                     activity, result.path,
                     BatteryHistory.SavedReport(System.currentTimeMillis(), title, result.details, steps)
@@ -626,12 +629,26 @@ object BatteryTests {
                 else -> 7.0
             }
 
+            // The verdict follows the whole test window, not just the last sample: the status at the very
+            // end can read "not charging" if the cable came out as the test finished.
+            val isChargingStatus = { st: Int -> st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL }
+            val chargingFraction = if (samples.isEmpty()) 0.0 else samples.count { it.plugged != 0 && isChargingStatus(it.status) }.toDouble() / samples.size
+            val levelRose = startLevel >= 0 && endLevel > startLevel
+            val powerPositive = !signKnown || (avgMa != null && avgMa >= 100.0)
+            val chargedDuringTest = everPlugged && powerPositive && levelRose && chargingFraction >= 0.5
+            // Cable pulled once and not put back, or the charging status ended while charge had been flowing
+            val removedAtEnd = everPlugged && finalPlugged == 0 && drops <= 1 && flaps < 3
+            val statusEndedEarly = chargedDuringTest && !isChargingStatus(endStatus) && drops <= 1 && flaps < 3
+            val removalNote = removedAtEnd || statusEndedEarly
+
             val finding = when {
                 !everPlugged -> ChargeFinding.NO_POWER
+                chargedDuringTest && removalNote && endLevel < 99 -> ChargeFinding.OK
+                removedAtEnd && endLevel < 99 && endStatus != BatteryManager.BATTERY_STATUS_FULL -> ChargeFinding.REMOVED
                 drops >= 1 || flaps >= 3 -> ChargeFinding.FLAKY
                 endStatus == BatteryManager.BATTERY_STATUS_FULL || endLevel >= 99 -> ChargeFinding.FULL
                 signKnown && avgMa != null && avgMa <= -50.0 -> ChargeFinding.DRAINING
-                endStatus != BatteryManager.BATTERY_STATUS_CHARGING || (avgMa != null && avgMa < 100.0) -> ChargeFinding.NOT_CHARGING
+                (avgMa != null && avgMa < 100.0) || (!isChargingStatus(endStatus) && !(levelRose && chargingFraction >= 0.5)) -> ChargeFinding.NOT_CHARGING
                 startLevel in 0 until 80 && avgW != null && avgW < slowLimit -> ChargeFinding.SLOW
                 else -> ChargeFinding.OK
             }
@@ -690,6 +707,9 @@ object BatteryTests {
                         BatteryHistory.TestRecord(System.currentTimeMillis(), "PEAK", avgW, "")
                     )
                 }
+            }
+            if (removalNote && (finding == ChargeFinding.OK || finding == ChargeFinding.REMOVED)) {
+                details.add("The charger was removed before the test finished. The result is based on the part where it was charging, and the speed is not graded as a failure.")
             }
             details.add("Connection drops: $drops. Charging on/off flips: $flaps.")
             val tempText = if (tempC != null) String.format(Locale.US, ", %.1f°C", tempC) else ""
@@ -756,8 +776,11 @@ object BatteryTests {
                 ChargeFinding.FULL -> {
                     steps.add("Run the test again when the battery is below 80% for a real result.")
                 }
+                ChargeFinding.REMOVED -> {
+                    steps.add("Keep the charger connected until the test finishes, then run it again for a result.")
+                }
             }
-            if (finalPlugged == 0 && everPlugged && finding != ChargeFinding.FLAKY) {
+            if (finalPlugged == 0 && everPlugged && finding != ChargeFinding.FLAKY && !removalNote) {
                 steps.add("The charger was no longer detected at the end of the test.")
             }
 

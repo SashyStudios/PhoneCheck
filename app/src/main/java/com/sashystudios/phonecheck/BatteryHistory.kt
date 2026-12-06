@@ -19,6 +19,7 @@ object BatteryHistory {
     private const val KEY_SNAPSHOTS = "battery_snapshots_v1"
     private const val KEY_TESTS = "battery_tests_v1"
     private const val KEY_REPORTS = "battery_reports_v1"
+    private const val KEY_COUNTER_LOG = "counter_check_log_v1"
     private const val KEY_UNIT = "current_unit_v1"   // 0 unknown, 1 microamps, 2 milliamps
     private const val KEY_SIGN = "current_sign_v1"   // 0 unknown, 1 positive means charging, -1 inverted
     private const val KEY_BASE_MAH = "baseline_full_mah_v1"
@@ -290,6 +291,73 @@ object BatteryHistory {
         } catch (e: Exception) {
             null
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Counter Check log: the last few valid Counter Check tests per charging path, pooled together
+    // because each single test only sees a couple of counter steps and is noisy.
+    // ─────────────────────────────────────────────────────────────────────
+
+    const val COUNTER_LOG_KEEP = 5
+    private const val COUNTER_LOG_MIN_IN_MAH = 60.0   // same minimum a single test needs (legacy records are re-checked)
+
+    data class CounterTest(val t: Long, val inMah: Double, val riseMah: Double, val levelFrom: Int, val levelTo: Int)
+
+    /** All saved valid tests of one path, summed. ratio = counter rise / current in. */
+    data class CounterPool(val path: String, val tests: Int, val inMah: Double, val riseMah: Double, val lastT: Long) {
+        val ratio: Double get() = if (inMah > 0.0) riseMah / inMah else 0.0
+    }
+
+    private fun loadCounterLog(context: Context): JSONObject =
+        try {
+            JSONObject(prefs(context).getString(KEY_COUNTER_LOG, "{}") ?: "{}")
+        } catch (e: Exception) {
+            JSONObject()
+        }
+
+    fun addCounterTest(context: Context, path: String, test: CounterTest) {
+        val log = loadCounterLog(context)
+        val existing = log.optJSONArray(path) ?: JSONArray()
+        val list = (0 until existing.length()).mapNotNull { existing.optJSONObject(it) }.toMutableList()
+        list.add(
+            JSONObject().put("t", test.t).put("in", test.inMah).put("rise", test.riseMah)
+                .put("l0", test.levelFrom).put("l1", test.levelTo)
+        )
+        val arr = JSONArray()
+        list.takeLast(COUNTER_LOG_KEEP).forEach { arr.put(it) }
+        log.put(path, arr)
+        prefs(context).edit().putString(KEY_COUNTER_LOG, log.toString()).apply()
+    }
+
+    fun loadCounterTests(context: Context, path: String): List<CounterTest> {
+        val arr = loadCounterLog(context).optJSONArray(path) ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
+            CounterTest(it.optLong("t"), it.optDouble("in", 0.0), it.optDouble("rise", 0.0), it.optInt("l0", -1), it.optInt("l1", -1))
+        }
+    }
+
+    /**
+     * The pooled Counter Check for the path tested most recently, using up to the last 5 tests no older
+     * than maxAgeMs. A single record saved by an older version is used as one test if it had a big enough sample.
+     */
+    fun counterPool(context: Context, maxAgeMs: Long): CounterPool? {
+        val now = System.currentTimeMillis()
+        var best: CounterPool? = null
+        for (path in listOf("wired", "wireless")) {
+            val fresh = loadCounterTests(context, path).filter { now - it.t <= maxAgeMs && it.inMah > 0.0 && it.riseMah > 0.0 }
+            if (fresh.isEmpty()) continue
+            val pool = CounterPool(path, fresh.size, fresh.sumOf { it.inMah }, fresh.sumOf { it.riseMah }, fresh.maxOf { it.t })
+            if (best == null || pool.lastT > best.lastT) best = pool
+        }
+        if (best != null) return best
+        // Legacy single record ("counter"): note reads "<in> mAh in, <rise> mAh counter"
+        val legacy = loadTest(context, "counter") ?: return null
+        if ((legacy.finding != "MATCH" && legacy.finding != "SCALE") || now - legacy.t > maxAgeMs) return null
+        val m = Regex("([0-9.]+) mAh in, ([0-9.]+) mAh counter").find(legacy.note) ?: return null
+        val inMah = m.groupValues[1].toDoubleOrNull() ?: return null
+        val rise = m.groupValues[2].toDoubleOrNull() ?: return null
+        if (inMah < COUNTER_LOG_MIN_IN_MAH || rise <= 0.0) return null
+        return CounterPool("wired", 1, inMah, rise, legacy.t)
     }
 
     fun loadTest(context: Context, key: String): TestRecord? {
