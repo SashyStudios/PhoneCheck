@@ -341,7 +341,11 @@ object BatteryDiagnostics {
         // ── Reasons ─────────────────────────────────────────────────────
 
         if (useCorrected && correctedFullMah != null && correctedPct != null && ratedMah != null && scaleRatio != null) {
-            reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $correctedPct%.")
+            if (correctedPct >= 100) {
+                reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)}, which matches or slightly exceeds the ${fmtMah(ratedMah.toDouble())} rated size.")
+            } else {
+                reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $correctedPct%.")
+            }
             reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number"))
         } else if (needsLowerStart) {
             reasons.add("To measure how much charge this battery holds, PhoneCheck needs a Charging Test that starts below $COUNTER_CHECK_MAX_START_PCT%. Your battery is at $levelPct% now, so it can't be measured yet. Use the phone until it drops below $COUNTER_CHECK_MAX_START_PCT%, then run the Charging Test.")
