@@ -123,6 +123,9 @@ object BatteryDiagnostics {
     private const val HEALTHY_MIN_PCT = 90
     private const val OVER_RATED_PCT = 110
     private const val NORMAL_MIN_PCT = 80
+    // A Counter Check scale correction is only believed if it lands in this range of the rated capacity
+    private const val SCALE_FIX_MIN_PCT = 50.0
+    private const val SCALE_FIX_MAX_PCT = 125.0
     private const val WORN_MIN_PCT = 60
 
     private const val CYCLES_NORMAL_AGING = 500
@@ -236,8 +239,16 @@ object BatteryDiagnostics {
         val energyMismatch = counterConsistent == false
 
         // Counter Check from the Charging Test: current flowing in versus how far the counter moved
-        val ccRec = BatteryHistory.loadTest(context, "counter")
+        val ccRecSaved = BatteryHistory.loadTest(context, "counter")
             ?.takeIf { (it.finding == "MATCH" || it.finding == "SCALE") && System.currentTimeMillis() - it.t <= COUNTER_CHECK_MAX_AGE_MS }
+        // Plausibility guard, applied where the saved ratio is used (so a bad ratio already stored is ignored too):
+        // a scale correction must give a capacity between 50% and 125% of rated, otherwise the check is
+        // treated as inconclusive, exactly as if it had not been run.
+        val ccRec = ccRecSaved?.takeUnless { rec ->
+            rec.finding == "SCALE" && estimatedFullMah != null && ratedMah != null && ratedMah > 0 &&
+                    rec.value >= 0.3 && rec.value <= 3.0 &&
+                    (estimatedFullMah / rec.value * 100.0 / ratedMah).let { it < SCALE_FIX_MIN_PCT || it > SCALE_FIX_MAX_PCT }
+        }
         val counterMatch = ccRec?.finding == "MATCH"
         val counterScaleOff = ccRec?.finding == "SCALE"
 

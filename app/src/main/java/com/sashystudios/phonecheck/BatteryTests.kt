@@ -37,7 +37,9 @@ object BatteryTests {
 
     private const val RECORD_MAX_AGE_MS = 30L * 24L * 3600L * 1000L
     private const val CHARGE_TEST_SECONDS = 40
-    private const val COUNTER_CHECK_MIN_MAH = 15.0
+    // A Counter Check only counts with at least this much charge flowing in and this much level rise
+    private const val COUNTER_CHECK_MIN_MAH = 60.0
+    private const val COUNTER_CHECK_MIN_LEVEL_RISE = 2
     private const val CHARGE_TEST_MAX_SECONDS = 120
     private const val COUNTER_CHECK_MIN_STEPS = 3
 
@@ -424,15 +426,19 @@ object BatteryTests {
         // Adds up the current flowing into the battery and compares it with how far the charge counter
         // moved over the same stretch. If the two agree, the counter is on the right scale, so a capacity
         // figure built from it can be trusted. If not, the gauge reports on a different scale.
-        private fun counterCheck(): CounterCheck {
+        private class CounterStretch(val changes: Int, val integratedMah: Double, val counterDeltaMah: Double, val levelRise: Int)
+
+        // Measures the stretch between the first and last counter step: current flowed in, counter moved,
+        // and how far the battery level rose over the whole test so far.
+        private fun counterStretch(): CounterStretch {
             val pts = samples.filter { it.counterMah != null }
             val changes = mutableListOf<Int>()
             for (i in 1 until pts.size) {
                 if (Math.abs((pts[i].counterMah ?: 0.0) - (pts[i - 1].counterMah ?: 0.0)) > 0.0005) changes.add(i)
             }
-            if (changes.size < 2) {
-                return CounterCheck("INCONCLUSIVE", 0.0, 0.0, 0.0, "Counter Check: the charge counter stepped too few times to compare. Charging slows down above about 80%, so run the test again with the battery below 70% for a result.")
-            }
+            val levels = samples.map { it.level }.filter { it >= 0 }
+            val levelRise = if (levels.size >= 2) levels.last() - levels.first() else 0
+            if (changes.size < 2) return CounterStretch(changes.size, 0.0, 0.0, levelRise)
             val from = changes.first()
             val to = changes.last()
             var integrated = 0.0
@@ -445,7 +451,23 @@ object BatteryTests {
                 integrated += (a + b) / 2.0 * dtHours
             }
             val counterDelta = (pts[to].counterMah ?: 0.0) - (pts[from].counterMah ?: 0.0)
-            if (integrated < COUNTER_CHECK_MIN_MAH) {
+            return CounterStretch(changes.size, integrated, counterDelta, levelRise)
+        }
+
+        private fun counterMinimumMet(): Boolean {
+            val c = counterStretch()
+            return c.integratedMah >= COUNTER_CHECK_MIN_MAH && c.levelRise >= COUNTER_CHECK_MIN_LEVEL_RISE
+        }
+
+        private fun counterCheck(): CounterCheck {
+            val stretch = counterStretch()
+            if (stretch.changes < 2) {
+                return CounterCheck("INCONCLUSIVE", 0.0, 0.0, 0.0, "Counter Check: the charge counter stepped too few times to compare. Charging slows down above about 80%, so run the test again with the battery below 70% for a result.")
+            }
+            val integrated = stretch.integratedMah
+            val counterDelta = stretch.counterDeltaMah
+            // Too small a sample gives a wild ratio, so it does not count (not used, not saved)
+            if (integrated < COUNTER_CHECK_MIN_MAH || stretch.levelRise < COUNTER_CHECK_MIN_LEVEL_RISE) {
                 return CounterCheck(
                     "INCONCLUSIVE", 0.0, integrated, counterDelta,
                     String.format(Locale.US, "Counter Check: only %.0f mAh flowed in, too little to compare in a short test. A faster charger gives a result.", Math.max(integrated, 0.0))
@@ -475,7 +497,7 @@ object BatteryTests {
         private fun wantsLongerCheck(): Boolean {
             val s = samples.lastOrNull() ?: return false
             return everPlugged && drops == 0 && flaps < 3 && s.plugged != 0 && s.level in 0..94 &&
-                    BatteryHistory.signKnown(activity) && counterStepCount() < COUNTER_CHECK_MIN_STEPS
+                    BatteryHistory.signKnown(activity) && (counterStepCount() < COUNTER_CHECK_MIN_STEPS || !counterMinimumMet())
         }
 
         private fun updateLive() {
