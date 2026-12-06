@@ -57,7 +57,7 @@ object BatteryTests {
         SLOW("⚠️", "Charging slowly"),
         OK("✅", "Charging normally"),
         FULL("✅", "Battery already full"),
-        REMOVED("ℹ️", "The charger was removed before the test finished")
+        REMOVED("ℹ️", "The charger was disconnected before the test finished")
     }
 
     enum class StressVerdict(val icon: String, val title: String) {
@@ -709,7 +709,7 @@ object BatteryTests {
                 }
             }
             if (removalNote && (finding == ChargeFinding.OK || finding == ChargeFinding.REMOVED)) {
-                details.add("The charger was removed before the test finished. The result is based on the part where it was charging, and the speed is not graded as a failure.")
+                details.add((if (finalPlugged == 0) "The charger was disconnected before the test finished." else "Charging stopped before the test finished.") + " The result is based on the part where it was charging, and the speed is not graded as a failure.")
             }
             details.add("Connection drops: $drops. Charging on/off flips: $flaps.")
             val tempText = if (tempC != null) String.format(Locale.US, ", %.1f°C", tempC) else ""
@@ -777,7 +777,7 @@ object BatteryTests {
                     steps.add("Run the test again when the battery is below 80% for a real result.")
                 }
                 ChargeFinding.REMOVED -> {
-                    steps.add("Keep the charger connected until the test finishes, then run it again for a result.")
+                    steps.add("The charger was disconnected before the test finished. Keep it connected until the test finishes, then run it again for a result.")
                 }
             }
             if (finalPlugged == 0 && everPlugged && finding != ChargeFinding.FLAKY && !removalNote) {
