@@ -324,14 +324,43 @@ object BatteryTests {
 
         fun start() {
             val options = arrayOf("Wired (cable and charger)", "Wireless pad")
-            AlertDialog.Builder(activity)
+            val sticky = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val lvl = sticky?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scl = sticky?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val startPct = if (lvl >= 0 && scl > 0) lvl * 100 / scl else -1
+            if (startPct < BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT) {
+                AlertDialog.Builder(activity)
+                    .setTitle("Which charging path are you testing?")
+                    .setItems(options) { _, which -> begin(if (which == 0) "wired" else "wireless") }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                return
+            }
+            // A plain AlertDialog message hides the item list, so the message and the options share one custom view
+            val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(TextView(activity).apply {
+                text = "Your battery is at $startPct%. The charging speed will be measured, but capacity can only be measured when the test starts below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%."
+                textSize = 13f
+                setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 12))
+            })
+            val list = android.widget.ListView(activity).apply {
+                adapter = android.widget.ArrayAdapter(activity, android.R.layout.simple_list_item_1, options)
+            }
+            box.addView(list)
+            val pathDialog = AlertDialog.Builder(activity)
                 .setTitle("Which charging path are you testing?")
-                .setItems(options) { _, which -> begin(if (which == 0) "wired" else "wireless") }
+                .setView(box)
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create()
+            list.setOnItemClickListener { _, _, which, _ ->
+                pathDialog.dismiss()
+                begin(if (which == 0) "wired" else "wireless")
+            }
+            pathDialog.show()
         }
 
         private fun begin(path: String) {
+            if (dialog != null || done) return
             chosenPath = path
             val intro = if (path == "wired") {
                 "Plug your charger in now. If you suspect a loose port, gently wiggle the cable once or twice during the test."
@@ -431,7 +460,7 @@ object BatteryTests {
             } else {
                 CounterCheck(
                     "SCALE", ratio, integrated, counterDelta,
-                    String.format(Locale.US, "Counter Check did not match: %.0f mAh flowed in but the charge counter rose %.0f mAh (%.0f%% as much). This phone's charge counter reads on a different scale, so PhoneCheck corrects its capacity figure.", integrated, counterDelta, ratio * 100.0)
+                    String.format(Locale.US, "Counter reads on a different scale: %.0f mAh flowed in but the charge counter rose %.0f mAh (%.0f%% as much). This phone's charge counter reads on a different scale, so PhoneCheck corrects its capacity figure.", integrated, counterDelta, ratio * 100.0)
                 )
             }
         }
@@ -737,6 +766,7 @@ object BatteryTests {
         private var startTemp: Double? = null
         private var prevBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         private var screenHeld = false
+        private var pluggedDuringTest = false
 
         @Volatile
         private var burning = false
@@ -758,6 +788,11 @@ object BatteryTests {
                 tick++
                 if (tick == STRESS_BASE_TICKS + 1) startBurn()
                 sample()
+                if (pluggedDuringTest) {
+                    abortReason = "The charger was connected during the test. Unplug it and run the Stress Test again."
+                    finish()
+                    return
+                }
                 updateLive()
                 val reason = safetyStop()
                 if (reason != null) {
@@ -805,6 +840,7 @@ object BatteryTests {
         }
 
         private fun begin(pct: Int, temp: Double?) {
+            if (dialog != null || done) return
             startLevel = pct
             startTemp = temp
             holdScreen()
@@ -880,6 +916,10 @@ object BatteryTests {
 
         private fun sample() {
             val i = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+            if (i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) {
+                pluggedDuringTest = true
+                return
+            }
             val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             val raw = BatteryDiagnostics.readProp(bm, BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
             if (raw != null) BatteryHistory.calibrate(activity, status, raw)

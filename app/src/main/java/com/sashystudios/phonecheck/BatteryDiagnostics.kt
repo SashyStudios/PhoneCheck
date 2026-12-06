@@ -67,6 +67,7 @@ object BatteryDiagnostics {
         DRAINING("⚠️", "Draining", "#FFB300"),
         PROBLEM("❌", "Problem", "#FF5555"),
         UNCONFIRMED("❓", "Capacity unconfirmed", "#FFB300"),
+        NEEDS_TEST("❓", "Needs a test to measure", "#FFB300"),
         NOT_ENOUGH_DATA("ℹ️", "Not enough data", "#999999")
     }
 
@@ -93,6 +94,8 @@ object BatteryDiagnostics {
         val counterCheckText: String?,
         val capacityUnconfirmed: Boolean,
         val capacityCorrected: Boolean,
+        val capacityNeedsTest: Boolean,
+        val capacityNeedsLowerStart: Boolean,
         val wearTrend: String?,
         val history: BatteryHistory.Summary,
         val verdict: Verdict,
@@ -125,6 +128,8 @@ object BatteryDiagnostics {
     private const val CYCLES_NORMAL_AGING = 500
     private const val CYCLES_WORN = 800
     private const val CYCLES_SUSPECT = 20
+    // A Charging Test must start below this level for the Counter Check to get enough charge-counter steps
+    const val COUNTER_CHECK_MAX_START_PCT = 70
     private const val COUNTER_CHECK_MAX_AGE_MS = 180L * 24L * 60L * 60L * 1000L
 
     // ─────────────────────────────────────────────────────────────────────
@@ -256,6 +261,10 @@ object BatteryDiagnostics {
         // A battery cannot hold much more than its rated size. A little over is normal (rated figures are
         // conservative), but well over means the gauge scale or the rated number is off, so it is not trusted.
         val highUnconfirmed = !gaugeSuspect && !useCorrected && capacityPct != null && capacityPct > OVER_RATED_PCT && !counterMatch
+        // Low reading with no Counter Check result at all: show a "run the test" message instead of the raw number
+        val needsTest = lowUnconfirmed && ccRec == null
+        // Same case, but the battery is too full for a Charging Test to produce a Counter Check result
+        val needsLowerStart = needsTest && levelPct >= COUNTER_CHECK_MAX_START_PCT
         val capacityForVerdict: Int? = when {
             gaugeSuspect || lowUnconfirmed || highUnconfirmed -> null
             useCorrected -> correctedPct?.coerceAtMost(100)
@@ -300,7 +309,7 @@ object BatteryDiagnostics {
         val watts: Double? = if (voltageV != null && currentMa != null) voltageV * currentMa / 1000.0 else null
 
         val hoursLeft = if (isDischarging && currentMa != null && chargeCounterMah != null && currentMa > 0.0)
-            chargeCounterMah / currentMa else null
+            chargeCounterMah / currentMa / (if (useCorrected && scaleRatio != null) scaleRatio else 1.0) else null
 
         // Heavy drain: discharging with the screen on (PhoneCheck is in the foreground)
         val heavyDrain = isDischarging && currentMa != null &&
@@ -334,8 +343,16 @@ object BatteryDiagnostics {
         if (useCorrected && correctedFullMah != null && correctedPct != null && ratedMah != null && scaleRatio != null) {
             reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $correctedPct%.")
             reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number"))
+        } else if (needsLowerStart) {
+            reasons.add("To measure how much charge this battery holds, PhoneCheck needs a Charging Test that starts below $COUNTER_CHECK_MAX_START_PCT%. Your battery is at $levelPct% now, so it can't be measured yet. Use the phone until it drops below $COUNTER_CHECK_MAX_START_PCT%, then run the Charging Test.")
+        } else if (needsTest) {
+            reasons.add("To see how much charge this battery really holds, run the Charging Test. This phone's gauge can read low by itself, so the raw number isn't a reliable answer yet.")
         } else if (capacityPct != null && estimatedFullMah != null && ratedMah != null) {
-            reasons.add("Holds about ${fmtMah(estimatedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $capacityPct%.")
+            if (capacityPct >= 100) {
+                reasons.add("Holds about ${fmtMah(estimatedFullMah)}, which matches or slightly exceeds the ${fmtMah(ratedMah.toDouble())} rated size.")
+            } else {
+                reasons.add("Holds about ${fmtMah(estimatedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $capacityPct%.")
+            }
             val est = hist.estimate
             if (fromHistory && est != null) {
                 reasons.add("Based on ${est.points} saved readings spread across ${est.spreadPct}% of charge, so it is more reliable than a single reading.")
@@ -353,7 +370,7 @@ object BatteryDiagnostics {
                 reasons.add("That is more than a battery can really hold. A little over the rated size is normal, but this much means this phone's gauge scale is off or the rated size is wrong, so PhoneCheck is not treating it as a measurement. Run the Charging Test on a wall charger below 70% to check the scale, or tap Rated Capacity and enter the real battery size for your model.")
             } else if (counterMatch && capacityPct > OVER_RATED_PCT) {
                 reasons.add("The Counter Check says the gauge is accurate, so the rated size is probably too low. Tap Rated Capacity and enter the real battery size for your model if you know it.")
-            } else if (capacityPct in 101..OVER_RATED_PCT) {
+            } else if (capacityPct in 100..OVER_RATED_PCT) {
                 reasons.add("A little over the rated size is normal. Rated figures are conservative, and healthy batteries often measure a few percent above them.")
             }
         } else if (estimatedFullMah != null) {
@@ -372,7 +389,7 @@ object BatteryDiagnostics {
             )
         }
 
-        if (trackedFullMah != null) {
+        if (trackedFullMah != null && !needsTest) {
             reasons.add(String.format(Locale.US, "This phone's charge counter moves in exact step with the battery percentage (every reading works out to about %s), so it shows the gauge's own stored full capacity, not an independent measurement. Only the Counter Check can show whether that stored number is right.", fmtMah(trackedFullMah)))
         }
 
@@ -461,6 +478,7 @@ object BatteryDiagnostics {
             idleDrainHigh -> Verdict.DRAINING
             (capacityForVerdict != null && capacityForVerdict < HEALTHY_MIN_PCT) || cyclesAging || stressElevated -> Verdict.NORMAL_AGING
             capacityForVerdict != null -> Verdict.HEALTHY
+            needsTest -> Verdict.NEEDS_TEST
             lowUnconfirmed || highUnconfirmed || (counterScaleOff && !useCorrected) -> Verdict.UNCONFIRMED
             else -> Verdict.NOT_ENOUGH_DATA
         }
@@ -490,6 +508,15 @@ object BatteryDiagnostics {
                     steps.add("Run the Stress Test too. A battery that is really worn sags hard under load.")
                     steps.add("If the phone lasts the day and does not shut off suddenly, the low number is more likely a gauge issue than a worn battery.")
                 }
+            }
+            Verdict.NEEDS_TEST -> {
+                if (needsLowerStart) {
+                    steps.add("Use the phone until the battery is below $COUNTER_CHECK_MAX_START_PCT%, then plug in a charger and run the Charging Test.")
+                } else {
+                    steps.add("Plug in a charger and run the Charging Test. It takes a few minutes and gives an accurate battery capacity.")
+                }
+                steps.add("Run the Stress Test too. A battery that is really worn sags hard under load.")
+                steps.add("If the phone lasts the day and does not shut off suddenly, the battery is more likely fine than worn.")
             }
             Verdict.NOT_ENOUGH_DATA -> {
                 if (gaugeSuspect) {
@@ -525,6 +552,8 @@ object BatteryDiagnostics {
             counterConsistent = counterConsistent,
             counterCheckText = counterCheckText,
             capacityUnconfirmed = lowUnconfirmed || highUnconfirmed || (counterScaleOff && !useCorrected),
+            capacityNeedsTest = needsTest,
+            capacityNeedsLowerStart = needsLowerStart,
             capacityCorrected = useCorrected,
             wearTrend = wearTrend,
             history = hist,

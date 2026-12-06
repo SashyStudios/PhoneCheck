@@ -22,3 +22,7 @@ local.properties
 keystore.properties
 .env
 google-services.json
+
+*.apk
+*.aab
+/app/release/

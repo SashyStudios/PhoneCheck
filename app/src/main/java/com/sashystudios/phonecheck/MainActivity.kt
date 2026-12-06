@@ -22,9 +22,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
-import android.telephony.TelephonyManager
 import android.util.DisplayMetrics
+import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -89,7 +92,13 @@ class MainActivity : AppCompatActivity() {
         val capabilitiesStr: String,
         // Hardware level
         val hardwareLevel: String,
-        val error: Boolean = false
+        val error: Boolean = false,
+        // Logical / physical lens info
+        val isLogical: Boolean = false,
+        val physicalIds: List<String> = emptyList(),
+        val physicalLenses: List<CameraData> = emptyList(),
+        // Full sensor size (ultra-high-resolution cameras, API 31+); empty when not available
+        val fullSensorStr: String = ""
     )
 
     data class CodecEntry(val label: String, val friendlyName: String, val mime: String)
@@ -181,7 +190,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         showLoadingScreen()
         Thread {
-            val data = gatherHeavyData()
+            val data = gatherSafely()
             runOnUiThread { buildUI(data) }
         }.start()
     }
@@ -208,11 +217,35 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
         scrollView.addView(container); setContentView(scrollView)
+        applySystemBarInsets(scrollView)
+    }
+
+    // Pads the scroll view by the status bar, navigation bar and cutout sizes so content is never drawn under them
+    private fun applySystemBarInsets(view: ViewGroup) {
+        view.clipToPadding = false
+        // The background is always dark, so keep the status and navigation bar icons light even in light mode
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
     }
 
     // ─────────────────────────────────────────────────────────────────────
     // BACKGROUND DATA GATHERING
     // ─────────────────────────────────────────────────────────────────────
+
+    // Any error during the scan falls back to default data, so the app never dies or sits on the loading screen
+    private fun gatherSafely(): GatheredData = try {
+        gatherHeavyData()
+    } catch (t: Throwable) {
+        GatheredData("Unknown", "Unknown", "Unknown", "Not accessible", emptyList(), true, emptyList(), emptyList(), true)
+    }
 
     private fun gatherHeavyData(): GatheredData {
         val gpuInfo = getGpuInfo()
@@ -227,14 +260,14 @@ class MainActivity : AppCompatActivity() {
         var cameraError = false
         try {
             val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            cameras = cameraManager.cameraIdList.map { cameraId ->
-                try {
-                    val chars = cameraManager.getCameraCharacteristics(cameraId)
+            fun readCamera(cameraId: String, chars: CameraCharacteristics, facingOverride: String? = null): CameraData {
+                return try {
                     val facing = chars.get(CameraCharacteristics.LENS_FACING)
                     val facingStr = when (facing) {
                         CameraCharacteristics.LENS_FACING_BACK -> "Back"
                         CameraCharacteristics.LENS_FACING_FRONT -> "Front"
-                        else -> "Unknown"
+                        CameraCharacteristics.LENS_FACING_EXTERNAL -> "External"
+                        else -> facingOverride ?: "Unknown"
                     }
 
                     // Optics
@@ -261,6 +294,7 @@ class MainActivity : AppCompatActivity() {
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING -> "Manual Post-Processing"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW -> "RAW Capture"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_PRIVATE_REPROCESSING -> "Private Reprocessing"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_READ_SENSOR_SETTINGS -> "Read Sensor Settings"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_BURST_CAPTURE -> "Burst Capture"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_YUV_REPROCESSING -> "YUV Reprocessing"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DEPTH_OUTPUT -> "Depth Output"
@@ -268,13 +302,14 @@ class MainActivity : AppCompatActivity() {
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MOTION_TRACKING -> "Motion Tracking"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA -> "Logical Multi-Camera"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MONOCHROME -> "Monochrome"
-                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_SECURE_IMAGE_DATA -> "Secure Image"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_SECURE_IMAGE_DATA -> "Secure Image Data"
                             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_SYSTEM_CAMERA -> "System Camera"
-                            11 -> "Read Sensor Data"
-                            19 -> "Ultra High Resolution Sensor"
-                            20 -> "Remosaic Reprocessing"
-                            21 -> "Dynamic Range 10-bit (HDR10)"
-                            22 -> "Stream Use Case"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_OFFLINE_PROCESSING -> "Offline Processing"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR -> "Ultra High Resolution Sensor"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_REMOSAIC_REPROCESSING -> "Remosaic Reprocessing"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT -> "10-bit HDR"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_STREAM_USE_CASE -> "Stream Use Case"
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES -> "Color Space Profiles"
                             else -> "Cap $cap"
                         }
                     }
@@ -302,6 +337,22 @@ class MainActivity : AppCompatActivity() {
                     val pixelArray = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
                     val sensorPixelArrayStr = pixelArray?.let { "${it.width} x ${it.height}" } ?: "Unknown"
                     val sensorArrayMp = pixelArray?.let { "%.1f MP".format(it.width * it.height / 1_000_000.0) } ?: ""
+
+                    // Full sensor size for ultra-high-resolution cameras (API 31+)
+                    var fullSensorStr = ""
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            capabilities.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR)) {
+                            chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION)?.let {
+                                fullSensorStr = "${it.width} x ${it.height} (${"%.1f MP".format(it.width * it.height / 1_000_000.0)})"
+                            }
+                        }
+                    } catch (e: Exception) { fullSensorStr = "" }
+
+                    val isLogical = capabilities.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)
+                    val physicalIds = try {
+                        if (isLogical && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) chars.physicalCameraIds.toList() else emptyList()
+                    } catch (e: Exception) { emptyList() }
 
                     // Physical sensor size in mm
                     val physicalSize = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
@@ -399,8 +450,38 @@ class MainActivity : AppCompatActivity() {
                         afModesStr = afModesStr,
                         supportedFormatsStr = supportedFormatsStr,
                         capabilitiesStr = capabilitiesStr,
-                        hardwareLevel = hardwareLevel
+                        hardwareLevel = hardwareLevel,
+                        isLogical = isLogical, physicalIds = physicalIds, fullSensorStr = fullSensorStr
                     )
+                } catch (e: Exception) {
+                    CameraData(
+                        id = cameraId, facingStr = "Unknown",
+                        apertureStr = "Error", focalStr = "Error", hasOis = false, minFocusStr = "Error", hasFlash = false,
+                        maxResStr = "Error reading specs", maxMp = "",
+                        sensorPixelArrayStr = "Error", sensorArrayMp = "",
+                        physicalSizeStr = "Error", rawMaxResStr = "N/A", rawMaxMp = "",
+                        isoRangeStr = "Error", exposureRangeStr = "Error",
+                        maxFps = 0, highSpeedStr = "Error",
+                        zoomRangeStr = "Error", maxDigitalZoomStr = "Error",
+                        afModesStr = "Error", supportedFormatsStr = "Error",
+                        capabilitiesStr = "Error", hardwareLevel = "Unknown", error = true
+                    )
+                }
+            }
+
+            cameras = cameraManager.cameraIdList.map { cameraId ->
+                try {
+                    val chars = cameraManager.getCameraCharacteristics(cameraId)
+                    val cam = readCamera(cameraId, chars)
+                    if (cam.isLogical && cam.physicalIds.isNotEmpty()) {
+                        val lenses = cam.physicalIds.mapNotNull { physId ->
+                            try {
+                                val physChars = cameraManager.getCameraCharacteristics(physId)
+                                readCamera(physId, physChars, cam.facingStr).takeIf { !it.error }
+                            } catch (e: Exception) { null }
+                        }
+                        cam.copy(physicalLenses = lenses)
+                    } else cam
                 } catch (e: Exception) {
                     CameraData(
                         id = cameraId, facingStr = "Unknown",
@@ -475,6 +556,14 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeRow("Build Type", Build.TYPE))
         container.addView(makeDivider())
 
+        // BATTERY (moved up to sit right after Device)
+        val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryLevel = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val batteryScale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPct = if (batteryLevel >= 0 && batteryScale > 0) batteryLevel * 100 / batteryScale else -1
+        buildBatterySection(container, batteryIntent, batteryPct)
+        container.addView(makeDivider())
+
         // PROCESSOR
         container.addView(makeSectionHeader("⚡ Processor"))
         shareText.append("\n── PROCESSOR ──\n")
@@ -523,7 +612,7 @@ class MainActivity : AppCompatActivity() {
         val totalStorageGb = internalStats.totalBytes / (1024 * 1024 * 1024)
         val freeStorageGb = internalStats.freeBytes / (1024 * 1024 * 1024)
         val usedStorageGb = totalStorageGb - freeStorageGb
-        val storagePct = (usedStorageGb * 100 / totalStorageGb).toInt()
+        val storagePct = if (internalStats.totalBytes > 0L) ((internalStats.totalBytes - internalStats.freeBytes) * 100L / internalStats.totalBytes).toInt() else 0
         container.addView(makeSectionHeader("💾 Storage"))
         shareText.append("\n── STORAGE ──\n")
         container.addView(makeRow("Total Internal", "${totalStorageGb} GB"))
@@ -536,10 +625,10 @@ class MainActivity : AppCompatActivity() {
         @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(displayMetrics)
         val widthPx = displayMetrics.widthPixels; val heightPx = displayMetrics.heightPixels
         val density = displayMetrics.density; val dpi = displayMetrics.densityDpi
-        val refreshRate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "${display?.refreshRate?.toInt()} Hz"
+        val refreshRate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) (display?.refreshRate?.let { "${it.toInt()} Hz" } ?: "Not reported")
         else { @Suppress("DEPRECATION") "${windowManager.defaultDisplay.refreshRate.toInt()} Hz" }
         val supportedRates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-            display?.supportedModes?.map { "${it.refreshRate.toInt()}Hz" }?.distinct()?.sorted()?.joinToString(", ") ?: "Unknown"
+            display?.supportedModes?.map { it.refreshRate.toInt() }?.distinct()?.sorted()?.joinToString(", ") { "${it}Hz" } ?: "Unknown"
         else "Unknown"
         container.addView(makeSectionHeader("🖥️ Display"))
         shareText.append("\n── DISPLAY ──\n")
@@ -555,14 +644,6 @@ class MainActivity : AppCompatActivity() {
         buildCameraSection(container, data.cameras, data.cameraError)
         container.addView(makeDivider())
 
-        // BATTERY
-        val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val batteryLevel = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val batteryScale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val batteryPct = if (batteryLevel >= 0 && batteryScale > 0) batteryLevel * 100 / batteryScale else -1
-        buildBatterySection(container, batteryIntent, batteryPct)
-        container.addView(makeDivider())
-
         // NETWORK
         val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = connectivityManager.activeNetwork
@@ -571,23 +652,16 @@ class MainActivity : AppCompatActivity() {
         val hasCellular = networkCaps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val downSpeed = networkCaps?.linkDownstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "Unknown"
         val upSpeed = networkCaps?.linkUpstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "Unknown"
-        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val wifiInfo = wifiManager.connectionInfo
-        val wifiSignal = WifiManager.calculateSignalLevel(wifiInfo.rssi, 5)
-        val wifiStandard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // A device with no Wi-Fi service (or a blocked lookup) gives null here, and the Wi-Fi rows are skipped
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val wifiInfo = try { wifiManager?.connectionInfo } catch (e: Exception) { null }
+        val wifiSignal: Int? = wifiInfo?.let { WifiManager.calculateSignalLevel(it.rssi, 5) }
+        val wifiStandard = if (wifiInfo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             when (wifiInfo.wifiStandard) {
                 4 -> "WiFi 4 (802.11n)"; 5 -> "WiFi 5 (802.11ac)"; 6 -> "WiFi 6 (802.11ax)"
                 7 -> "WiFi 6E (802.11ax 6GHz)"; 8 -> "WiFi 7 (802.11be)"; else -> "Unknown"
             }
         } else "Unknown"
-        val telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-        val networkType = try {
-            when (telephonyManager.dataNetworkType) {
-                TelephonyManager.NETWORK_TYPE_LTE -> "4G LTE"; TelephonyManager.NETWORK_TYPE_NR -> "5G NR"
-                TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSPAP -> "3G HSPA+"
-                TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GPRS -> "2G"; else -> "Unknown"
-            }
-        } catch (e: SecurityException) { "Permission Required" }
         val btVersion = when {
             pm.hasSystemFeature("android.hardware.bluetooth_le") && Build.VERSION.SDK_INT >= 33 -> "Bluetooth 5.3+"
             pm.hasSystemFeature("android.hardware.bluetooth_le") && Build.VERSION.SDK_INT >= 31 -> "Bluetooth 5.2+"
@@ -598,12 +672,13 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeSectionHeader("📡 Network & Connectivity"))
         shareText.append("\n── NETWORK ──\n")
         container.addView(makeRow("WiFi", if (hasWifi) "✅ Connected" else "❌ Not Connected"))
-        container.addView(makeRow("WiFi Standard", wifiStandard))
-        container.addView(makeRow("WiFi Signal", "$wifiSignal / 5 bars"))
+        if (wifiSignal != null) {
+            container.addView(makeRow("WiFi Standard", wifiStandard))
+            container.addView(makeRow("WiFi Signal", "$wifiSignal / 5 bars"))
+        }
         container.addView(makeRow("Down Speed", downSpeed))
         container.addView(makeRow("Up Speed", upSpeed))
         container.addView(makeRow("Cellular", if (hasCellular) "✅ Connected" else "❌ Not Connected"))
-        container.addView(makeRow("Network Type", networkType))
         container.addView(makeRow("Bluetooth", btVersion))
         container.addView(makeRow("NFC", if (pm.hasSystemFeature("android.hardware.nfc")) "✅ Yes" else "❌ No"))
         container.addView(makeRow("WiFi Direct", if (pm.hasSystemFeature("android.hardware.wifi.direct")) "✅ Yes" else "❌ No"))
@@ -675,7 +750,7 @@ class MainActivity : AppCompatActivity() {
         buttonRow.addView(Button(this).apply {
             text = "🔄 Refresh"; textSize = 12f; setTextColor(Color.parseColor("#00FF88")); setBackgroundColor(Color.parseColor("#333333"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, 4, 0) }
-            setOnClickListener { showLoadingScreen(); Thread { val d = gatherHeavyData(); runOnUiThread { buildUI(d) } }.start() }
+            setOnClickListener { showLoadingScreen(); Thread { val d = gatherSafely(); runOnUiThread { buildUI(d) } }.start() }
         })
         buttonRow.addView(Button(this).apply {
             text = "📤 Share Specs"; textSize = 12f; setTextColor(Color.parseColor("#1A1A1A")); setBackgroundColor(Color.parseColor("#00FF88"))
@@ -690,6 +765,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(buttonRow)
         container.addView(makeFooter("PhoneCheck by Sashy Studios\nsashystudios.com"))
         scrollView.addView(container); setContentView(scrollView)
+        applySystemBarInsets(scrollView)
         scrollRef = scrollView
         val restoreY = pendingScrollY; pendingScrollY = 0
         if (restoreY > 0) scrollView.post { scrollView.scrollTo(0, restoreY) }
@@ -701,10 +777,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildCameraSection(container: LinearLayout, cameras: List<CameraData>, cameraError: Boolean) {
         if (cameraError) { container.addView(makeRow("Cameras", "Error reading camera info")); return }
-        container.addView(makeRow("Total Cameras", "${cameras.size} detected"))
+        // De-duplicated real lenses: physical IDs of logical cameras, plus cameras that are not logical
+        // and not already listed as a physical ID of another camera
+        val allPhysicalIds = cameras.flatMap { it.physicalIds }.toSet()
+        val lensIds = linkedSetOf<String>()
         for (cam in cameras) {
-            if (cam.error) { container.addView(makeRow("Camera ${cam.id}", "Error reading specs")); continue }
-            container.addView(makeSectionSubHeader("Camera ${cam.id} — ${cam.facingStr}"))
+            if (cam.isLogical && cam.physicalIds.isNotEmpty()) lensIds.addAll(cam.physicalIds)
+            else if (cam.id !in allPhysicalIds) lensIds.add(cam.id)
+        }
+        container.addView(makeRow("Camera IDs reported by the phone", "${cameras.size}"))
+        container.addView(makeRow("Physical lenses found", "${lensIds.size}"))
+        container.addView(makeNote("Phones can hide some lenses from apps, so this may be fewer than the phone really has."))
+        shareText.append("Phones can hide some lenses from apps, so this may be fewer than the phone really has.\n")
+        for (cam in cameras) {
+            try {
+                if (cam.error) { container.addView(makeRow("Camera ${cam.id}", "Error reading specs")); continue }
+                val logicalTag = if (cam.isLogical) " · Logical camera" else ""
+                addCameraDetails(container, cam, "Camera ${cam.id} (${cam.facingStr})$logicalTag", "\nCamera ${cam.id} (${cam.facingStr})${if (cam.isLogical) " - Logical camera" else ""}\n")
+                for (lens in cam.physicalLenses) {
+                    addCameraDetails(container, lens, "Physical lens ${lens.id}", "\n  Physical lens ${lens.id}\n")
+                }
+            } catch (e: Exception) {
+                container.addView(makeRow("Camera ${cam.id}", "Error reading specs"))
+            }
+        }
+    }
+
+    private fun addCameraDetails(container: LinearLayout, cam: CameraData, title: String, shareTitle: String) {
+        run {
+            container.addView(makeSectionSubHeader(title))
             // Optics
             container.addView(makeRow("Aperture", cam.apertureStr))
             container.addView(makeRow("Focal Length", cam.focalStr))
@@ -712,7 +813,8 @@ class MainActivity : AppCompatActivity() {
             container.addView(makeRow("Min Focus Distance", cam.minFocusStr))
             container.addView(makeRow("Flash", if (cam.hasFlash) "✅ Yes" else "❌ No"))
             // Sensor resolution — key for answering the 108MP question
-            container.addView(makeRow("Sensor Pixel Array", "${cam.sensorPixelArrayStr} (${cam.sensorArrayMp})"))
+            container.addView(makeRow("Sensor Pixel Array (Default mode)", "${cam.sensorPixelArrayStr} (${cam.sensorArrayMp})"))
+            if (cam.fullSensorStr.isNotEmpty()) container.addView(makeRow("Full sensor", cam.fullSensorStr))
             container.addView(makeRow("Physical Sensor Size", cam.physicalSizeStr))
             // JPEG output
             container.addView(makeRow("Max JPEG Output", "${cam.maxResStr} (${cam.maxMp})"))
@@ -738,10 +840,11 @@ class MainActivity : AppCompatActivity() {
             container.addView(makeRow("Hardware Level", cam.hardwareLevel))
 
             // Share log — full detail
-            shareText.append("\nCamera ${cam.id} (${cam.facingStr})\n")
+            shareText.append(shareTitle)
             shareText.append("  Aperture: ${cam.apertureStr} | Focal: ${cam.focalStr} | OIS: ${if (cam.hasOis) "Yes" else "No"}\n")
             shareText.append("  Min Focus: ${cam.minFocusStr} | Flash: ${if (cam.hasFlash) "Yes" else "No"}\n")
-            shareText.append("  Sensor Pixel Array: ${cam.sensorPixelArrayStr} (${cam.sensorArrayMp})\n")
+            shareText.append("  Sensor Pixel Array (Default mode): ${cam.sensorPixelArrayStr} (${cam.sensorArrayMp})\n")
+            if (cam.fullSensorStr.isNotEmpty()) shareText.append("  Full sensor: ${cam.fullSensorStr}\n")
             shareText.append("  Physical Size: ${cam.physicalSizeStr}\n")
             shareText.append("  JPEG Max: ${cam.maxResStr} (${cam.maxMp})\n")
             if (cam.rawMaxResStr != "N/A") shareText.append("  RAW Max: ${cam.rawMaxResStr} (${cam.rawMaxMp})\n")
@@ -763,7 +866,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildDiagnosticsSection(container: LinearLayout, memInfo: ActivityManager.MemoryInfo, internalStats: StatFs,
-                                        batteryIntent: Intent?, networkCaps: NetworkCapabilities?, wifiSignal: Int, batteryPct: Int, batteryLevel: Int, batteryScale: Int) {
+                                        batteryIntent: Intent?, networkCaps: NetworkCapabilities?, wifiSignal: Int?, batteryPct: Int, batteryLevel: Int, batteryScale: Int) {
         container.addView(makeDiagHeader("🔋 Battery"))
         val batteryHealthRaw = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
         val batteryStatusRaw = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
@@ -803,7 +906,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(makeDiagHeader("💾 Storage"))
         val freeStorageGb = internalStats.freeBytes / (1024 * 1024 * 1024); val totalStorageGb = internalStats.totalBytes / (1024 * 1024 * 1024)
-        val storageUsedPct = ((totalStorageGb - freeStorageGb) * 100 / totalStorageGb).toInt()
+        val storageUsedPct = if (internalStats.totalBytes > 0L) ((internalStats.totalBytes - internalStats.freeBytes) * 100L / internalStats.totalBytes).toInt() else 0
         when {
             storageUsedPct > 95 -> addDiag(container, "❌", "Storage Critical", "${storageUsedPct}% full — ${freeStorageGb}GB free.")
             storageUsedPct > 85 -> addDiag(container, "⚠️", "Storage Low", "${storageUsedPct}% full — Free up space soon.")
@@ -812,7 +915,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDiagHeader("📡 Network"))
         if (networkCaps == null) {
             addDiag(container, "❌", "No Connection", "No active network detected.")
-        } else {
+        } else if (wifiSignal != null) {
             when {
                 wifiSignal >= 4 -> addDiag(container, "✅", "WiFi Signal Strong", "$wifiSignal/5 bars — Excellent.")
                 wifiSignal >= 2 -> addDiag(container, "⚠️", "WiFi Signal Fair", "$wifiSignal/5 bars — Move closer to your router.")
@@ -855,6 +958,11 @@ class MainActivity : AppCompatActivity() {
 
         container.addView(makeSectionHeader("🔋 Battery"))
         shareText.append("\n── BATTERY ──\n")
+        // Time of this build, shown on screen only (not added to the share text)
+        container.addView(TextView(this).apply {
+            text = "Updated " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, 0, 0, 8)
+        })
 
         // Verdict first, with the reasons and next steps right under it
         val verdictRow = makeRow("Verdict", "${r.verdict.icon} ${r.verdict.label}")
@@ -886,6 +994,15 @@ class MainActivity : AppCompatActivity() {
         }
         BatteryTests.pathAdvice(this).forEach { container.addView(makeRow("Finding", it)) }
         container.addView(buildBatteryButtons())
+        container.addView(Button(this).apply {
+            text = "🔄 Refresh"; textSize = 12f; setTextColor(Color.parseColor("#00FF88")); setBackgroundColor(Color.parseColor("#333333"))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 12) }
+            // Same refresh as the bottom button, but keeps the current scroll position
+            setOnClickListener {
+                pendingScrollY = scrollRef?.scrollY ?: 0
+                showLoadingScreen(); Thread { val d = gatherSafely(); runOnUiThread { buildUI(d) } }.start()
+            }
+        })
 
         // Basics (same rows as before)
         container.addView(makeSectionSubHeader("Basics"))
@@ -901,7 +1018,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeSectionSubHeader("Capacity and Wear"))
         container.addView(makeRow("Cycle Count", r.cycleCount?.toString() ?: "Not reported"))
         container.addView(makeRow("Charge Counter", r.chargeCounterMah?.let { BatteryDiagnostics.fmtMah(it) } ?: "Not reported"))
-        container.addView(makeRow("Est. Full Capacity", r.estimatedFullMah?.let { "${BatteryDiagnostics.fmtMah(it)} (${r.capacitySource.lowercase()})" } ?: "Not available"))
+        container.addView(makeRow("Est. Full Capacity", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test to find out" else r.estimatedFullMah?.let { "${BatteryDiagnostics.fmtMah(it)} (${r.capacitySource.lowercase()})" } ?: "Not available"))
         val ratedText = when {
             savedMah != null -> "${BatteryDiagnostics.fmtMah(savedMah.toDouble())}  (tap to change)"
             configuredMah != null -> "${BatteryDiagnostics.fmtMah(configuredMah.toDouble())} from the phone  (tap to override)"
@@ -911,7 +1028,7 @@ class MainActivity : AppCompatActivity() {
         (ratedRow.getChildAt(1) as TextView).setTextColor(Color.parseColor("#00AAFF"))
         ratedRow.setOnClickListener { showRatedCapacityDialog(savedMah) }
         container.addView(ratedRow)
-        container.addView(makeRow("Capacity vs Rated", r.capacityPct?.let { "$it%" + if (r.capacityUnconfirmed) " (unconfirmed)" else if (r.capacityCorrected) " (corrected)" else "" } ?: "Needs rated capacity"))
+        container.addView(makeRow("Capacity vs Rated", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test to find out" else r.capacityPct?.let { (if (it >= 100) "At or above rated size" else "$it%") + if (r.capacityUnconfirmed) " (unconfirmed)" else if (r.capacityCorrected) " (corrected)" else "" } ?: "Needs rated capacity"))
         val historyText = if (h.estimate != null) {
             "${h.snapshotCount} saved, capacity fit active"
         } else {
@@ -929,7 +1046,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeRow(if (isPlugged) "Charge Current" else "Current Draw", r.currentMa?.let { BatteryDiagnostics.fmtMa(it) } ?: "Not reported"))
         if (r.watts != null) container.addView(makeRow("Power", BatteryDiagnostics.fmtW(r.watts)))
         if (!isPlugged) {
-            container.addView(makeRow("Time Left at This Draw", r.hoursLeft?.let { "%.1f hours".format(java.util.Locale.US, it) } ?: "Not available"))
+            container.addView(makeRow("Time Left at This Draw", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test for an accurate estimate" else r.hoursLeft?.let { "%.1f hours".format(java.util.Locale.US, it) } ?: "Not available"))
             container.addView(makeRow("Drain Check", when {
                 r.currentMa == null -> "Not available"
                 r.heavyDrain -> "⚠️ High right now (screen on)"
@@ -957,18 +1074,29 @@ class MainActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
+    // Ignores a second tap on a test button within one second, so two quick taps cannot stack two dialogs
+    private var lastTestTapMs = 0L
+    private fun acceptTestTap(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastTestTapMs < 1000L) return false
+        lastTestTapMs = now
+        return true
+    }
+
     private fun buildBatteryButtons(): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 12, 0, 12) }
         }
         row.addView(makeBatteryButton("🔌 Charging Test", "#00FF88", {
+            if (!acceptTestTap()) return@makeBatteryButton
             activeTest?.cancel()
             val t = BatteryTests.ChargingTestRunner(this) { activeTest = null; rebuildKeepingScroll() }
             activeTest = t
             t.start()
         }, 0, 4))
         row.addView(makeBatteryButton("📉 Stress Test", "#00AAFF", {
+            if (!acceptTestTap()) return@makeBatteryButton
             activeTest?.cancel()
             val t = BatteryTests.StressTestRunner(this) { activeTest = null; rebuildKeepingScroll() }
             activeTest = t
@@ -1120,6 +1248,10 @@ class MainActivity : AppCompatActivity() {
     private fun makeSectionSubHeader(text: String) = TextView(this).apply {
         this.text = text; textSize = 13f; setTextColor(Color.parseColor("#00CC66"))
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); setPadding(0, 16, 0, 6)
+    }
+
+    private fun makeNote(text: String) = TextView(this).apply {
+        this.text = text; textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(0, 4, 0, 8)
     }
 
     private fun makeDiagHeader(text: String) = TextView(this).apply {
