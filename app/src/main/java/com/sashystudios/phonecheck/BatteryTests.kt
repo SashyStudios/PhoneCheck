@@ -57,7 +57,7 @@ object BatteryTests {
         SLOW("⚠️", "Charging slowly"),
         OK("✅", "Charging normally"),
         FULL("✅", "Battery already full"),
-        REMOVED("ℹ️", "The charger was disconnected before the test finished")
+        REMOVED("ℹ️", "Charger disconnected early")
     }
 
     enum class StressVerdict(val icon: String, val title: String) {
