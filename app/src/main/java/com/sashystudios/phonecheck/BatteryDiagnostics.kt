@@ -139,7 +139,7 @@ object BatteryDiagnostics {
     private const val CYCLES_SUSPECT = 20
     // A Charging Test must start below this level for the Counter Check to get enough charge-counter steps
     const val COUNTER_CHECK_MAX_START_PCT = 70
-    private const val COUNTER_CHECK_MAX_AGE_MS = 180L * 24L * 60L * 60L * 1000L
+    const val COUNTER_CHECK_MAX_AGE_MS = 180L * 24L * 60L * 60L * 1000L
 
     // ─────────────────────────────────────────────────────────────────────
     // Analysis

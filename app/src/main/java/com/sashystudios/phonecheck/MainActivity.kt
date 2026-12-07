@@ -1031,6 +1031,31 @@ class MainActivity : AppCompatActivity() {
             "%.2f Wh".format(java.util.Locale.US, wh) + (r.impliedVolts?.let { v -> " (implies %.2f V)".format(java.util.Locale.US, v) } ?: "")
         } ?: "Not reported"))
         container.addView(makeRow("Counter Check", r.counterCheckText ?: "Not available"))
+        // The saved tests behind the Counter Check, for the path used in the diagnosis (nothing when none are saved)
+        val ccPool = BatteryHistory.counterPool(this, BatteryDiagnostics.COUNTER_CHECK_MAX_AGE_MS)
+        if (ccPool != null) {
+            val now = System.currentTimeMillis()
+            val ccTests = BatteryHistory.loadCounterTests(this, ccPool.path)
+                .filter { now - it.t <= BatteryDiagnostics.COUNTER_CHECK_MAX_AGE_MS && it.inMah > 0.0 && it.riseMah > 0.0 }
+                .sortedByDescending { it.t }
+                .take(BatteryHistory.COUNTER_LOG_KEEP)
+            if (ccTests.isNotEmpty()) {
+                val dateFmt = java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH)
+                container.addView(makeRow("Counter Check tests", if (ccPool.path == "wireless") "Wireless" else "Wired"))
+                ccTests.forEachIndexed { i, t ->
+                    val levels = if (t.levelFrom >= 0 && t.levelTo >= 0) "${t.levelFrom}% to ${t.levelTo}%, " else ""
+                    container.addView(makeRow(
+                        "Test ${i + 1}",
+                        String.format(java.util.Locale.US, "%s%.0f mAh in, counter +%.0f mAh (%.0f%%), %s",
+                            levels, t.inMah, t.riseMah, t.riseMah / t.inMah * 100.0, dateFmt.format(java.util.Date(t.t)))
+                    ))
+                }
+                container.addView(makeRow(
+                    "Pooled from ${ccTests.size} test${if (ccTests.size == 1) "" else "s"}",
+                    String.format(java.util.Locale.US, "%.0f mAh counter rise, ratio %.2f.", ccTests.sumOf { it.riseMah }, ccTests.sumOf { it.riseMah } / ccTests.sumOf { it.inMah })
+                ))
+            }
+        }
 
         // Drain and charging
         container.addView(makeSectionSubHeader("Drain and Charging"))
