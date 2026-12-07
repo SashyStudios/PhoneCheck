@@ -365,6 +365,10 @@ object BatteryTests {
         private fun begin(path: String) {
             if (dialog != null || done) return
             chosenPath = path
+            // Already on a charger of the wrong kind: do not start, explain why
+            val plugNow = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            pathMismatchMessage(path, plugNow)?.let { showMismatch(it); return }
             val intro = if (path == "wired") {
                 "Plug your charger in now. If you suspect a loose port, gently wiggle the cable once or twice during the test."
             } else {
@@ -382,10 +386,44 @@ object BatteryTests {
             handler.postDelayed(tick, 1000L)
         }
 
+        // Null when the detected source fits the path the user picked, otherwise what to tell them
+        private fun pathMismatchMessage(path: String, plugged: Int): String? {
+            val wireless = (plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0
+            val cable = (plugged and (BatteryManager.BATTERY_PLUGGED_AC or BatteryManager.BATTERY_PLUGGED_USB)) != 0
+            return when {
+                path == "wireless" && cable && !wireless ->
+                    "Wireless test needs the phone on a wireless charging pad. This phone is plugged into a cable right now. Unplug the cable, put the phone on the pad, then start the Wireless test again."
+                path == "wired" && wireless && !cable ->
+                    "Wired test needs a cable. This phone is charging on a wireless pad right now. Take it off the pad, plug in a cable, then start the Wired test again."
+                else -> null
+            }
+        }
+
+        private fun showMismatch(message: String) {
+            try {
+                AlertDialog.Builder(activity)
+                    .setMessage(message)
+                    .setCancelable(false)
+                    .setPositiveButton("OK") { _, _ -> onFinished() }
+                    .show()
+            } catch (e: Exception) {
+                onFinished()
+            }
+        }
+
         private fun handleIntent(i: Intent) {
             latest = i
             val p = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
             val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            // Phone was not plugged in when the test started: check the source the first time a charger appears
+            if (p != 0 && !everPlugged && !done) {
+                val msg = pathMismatchMessage(chosenPath, p)
+                if (msg != null) {
+                    cancel()
+                    showMismatch(msg)
+                    return
+                }
+            }
             if (p != 0) everPlugged = true
             if (lastPlugged > 0 && p == 0) drops++
             lastPlugged = p
