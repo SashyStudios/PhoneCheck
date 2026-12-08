@@ -887,6 +887,7 @@ object BatteryTests {
         private var startTemp: Double? = null
         private var prevBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         private var screenHeld = false
+        private var hadKeepScreenOn = false
         private var pluggedDuringTest = false
 
         @Volatile
@@ -1004,6 +1005,7 @@ object BatteryTests {
                 val w = activity.window
                 val lp = w.attributes
                 prevBrightness = lp.screenBrightness
+                hadKeepScreenOn = (lp.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
                 lp.screenBrightness = 1f
                 w.attributes = lp
                 w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1021,7 +1023,8 @@ object BatteryTests {
                 val lp = w.attributes
                 lp.screenBrightness = prevBrightness
                 w.attributes = lp
-                w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                // Put the screen-on flag back the way it was (the main screen keeps it on) instead of clearing it
+                if (!hadKeepScreenOn) w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             } catch (e: Exception) {
                 // activity already gone
             }
