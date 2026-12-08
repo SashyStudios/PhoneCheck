@@ -598,13 +598,13 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDivider())
 
         // RAM
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memInfo)
+        activityManager?.getMemoryInfo(memInfo)
         val totalRamMb = memInfo.totalMem / (1024 * 1024)
         val availRamMb = memInfo.availMem / (1024 * 1024)
         val usedRamMb = totalRamMb - availRamMb
-        val ramUsedPct = (usedRamMb * 100 / totalRamMb).toInt()
+        val ramUsedPct = if (totalRamMb > 0L) (usedRamMb * 100 / totalRamMb).toInt() else 0
         val ramSec = beginSection(container, "ram", "🧠 Memory (RAM)"); val ramBody = ramSec.body
         shareText.append("\n── RAM ──\n")
         ramBody.addView(makeRow("Total RAM", "${totalRamMb} MB (${totalRamMb / 1024} GB)"))
@@ -656,9 +656,9 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDivider())
 
         // NETWORK
-        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivityManager.activeNetwork
-        val networkCaps = connectivityManager.getNetworkCapabilities(network)
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = connectivityManager?.activeNetwork
+        val networkCaps = connectivityManager?.getNetworkCapabilities(network)
         val hasWifi = networkCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val hasCellular = networkCaps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val downSpeed = networkCaps?.linkDownstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "Unknown"
@@ -705,16 +705,16 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDivider())
 
         // AUDIO
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val audioSec = beginSection(container, "audio", "🔊 Audio"); val audioBody = audioSec.body
         shareText.append("\n── AUDIO ──\n")
-        val volumeSteps = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        audioBody.addView(makeRow("Max Volume Steps", volumeSteps.toString()))
-        audioBody.addView(makeRow("Wired Headphones", if (audioManager.isWiredHeadsetOn) "✅ Connected" else "❌ Not Connected"))
-        audioBody.addView(makeRow("Bluetooth Audio", if (audioManager.isBluetoothA2dpOn) "✅ Connected" else "❌ Not Connected"))
+        val volumeSteps: Int? = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audioBody.addView(makeRow("Max Volume Steps", volumeSteps?.toString() ?: "Not available"))
+        audioBody.addView(makeRow("Wired Headphones", if (audioManager?.isWiredHeadsetOn == true) "✅ Connected" else "❌ Not Connected"))
+        audioBody.addView(makeRow("Bluetooth Audio", if (audioManager?.isBluetoothA2dpOn == true) "✅ Connected" else "❌ Not Connected"))
         audioBody.addView(makeRow("Low Latency Audio", if (pm.hasSystemFeature("android.hardware.audio.low_latency")) "✅ Yes" else "❌ No"))
         audioBody.addView(makeRow("Pro Audio", if (pm.hasSystemFeature("android.hardware.audio.pro")) "✅ Yes" else "❌ No"))
-        audioSec.setSummary("$volumeSteps volume steps")
+        audioSec.setSummary(if (volumeSteps != null) "$volumeSteps volume steps" else null)
         container.addView(makeDivider())
 
         // CODECS
@@ -725,8 +725,8 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDivider())
 
         // SENSORS
-        val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val allSensors = sensorManager.getSensorList(Sensor.TYPE_ALL)
+        val sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val allSensors = sensorManager?.getSensorList(Sensor.TYPE_ALL) ?: emptyList()
         val sensorsSec = beginSection(container, "sensors", "🔬 Sensors (${allSensors.size} detected)"); val sensorsBody = sensorsSec.body
         shareText.append("\n── SENSORS (${allSensors.size} detected) ──\n")
         allSensors.sortedBy { getFriendlySensorName(it) }.forEach { sensor ->
@@ -926,10 +926,11 @@ class MainActivity : AppCompatActivity() {
             else -> addDiag(container, "✅", "Charge Level Good", "${batteryPct}%. Looking good.")
         }
         }
-        container.addView(makeDiagHeader("🧠 Memory"))
         val totalRamMb = memInfo.totalMem / (1024 * 1024); val availRamMb = memInfo.availMem / (1024 * 1024)
-        val ramUsedPct = ((totalRamMb - availRamMb) * 100 / totalRamMb).toInt()
-        when {
+        val ramUsedPct = if (totalRamMb > 0L) ((totalRamMb - availRamMb) * 100 / totalRamMb).toInt() else 0
+        // No memory figures (service missing): no memory diagnostics rather than a made-up 0%
+        if (totalRamMb > 0L) container.addView(makeDiagHeader("🧠 Memory"))
+        if (totalRamMb > 0L) when {
             memInfo.lowMemory -> addDiag(container, "❌", "RAM Critical", "System is in low memory state. Close apps immediately.")
             ramUsedPct > 90 -> addDiag(container, "⚠️", "RAM Very High", "${ramUsedPct}% used. Close background apps to improve performance.")
             ramUsedPct > 75 -> addDiag(container, "⚠️", "RAM High", "${ramUsedPct}% used. Consider closing unused apps.")
@@ -1261,7 +1262,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun getOpenGlVersion(): String {
         return try {
-            val actMgr = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val actMgr = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return "Unknown"
             val configInfo = actMgr.deviceConfigurationInfo
             val glEsVersion = configInfo.reqGlEsVersion
             "OpenGL ES ${(glEsVersion and 0xffff0000.toInt()) shr 16}.${glEsVersion and 0x0000ffff}"
