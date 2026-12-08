@@ -895,6 +895,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildDiagnosticsSection(container: LinearLayout, memInfo: ActivityManager.MemoryInfo, internalStats: StatFs,
                                         batteryIntent: Intent?, networkCaps: NetworkCapabilities?, wifiSignal: Int?, batteryPct: Int, batteryLevel: Int, batteryScale: Int) {
+        // Phones that report no battery level get no battery diagnostics
+        if (batteryPct >= 0) {
         container.addView(makeDiagHeader("🔋 Battery"))
         val batteryHealthRaw = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
         val batteryStatusRaw = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
@@ -922,6 +924,7 @@ class MainActivity : AppCompatActivity() {
             batteryPct < 5 -> addDiag(container, "❌", "Critical Battery", "${batteryPct}%. Charge immediately.")
             batteryPct < 20 -> addDiag(container, "⚠️", "Charge Level Low", "${batteryPct}%. Charge soon.")
             else -> addDiag(container, "✅", "Charge Level Good", "${batteryPct}%. Looking good.")
+        }
         }
         container.addView(makeDiagHeader("🧠 Memory"))
         val totalRamMb = memInfo.totalMem / (1024 * 1024); val availRamMb = memInfo.availMem / (1024 * 1024)
@@ -959,6 +962,13 @@ class MainActivity : AppCompatActivity() {
     private fun buildBatterySection(outer: LinearLayout, batteryIntent: Intent?, batteryPct: Int) {
         val batterySec = beginSection(outer, SectionState.BATTERY, "🔋 Battery")
         val container = batterySec.body
+        // No battery reported (for example a TV box): one row instead of the whole battery section
+        if (batteryPct < 0) {
+            batterySec.setSummary("No battery reported")
+            shareText.append("\n── BATTERY ──\n")
+            container.addView(makeRow("Battery", "No battery reported"))
+            return
+        }
         val batteryStatus = when (batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
             BatteryManager.BATTERY_STATUS_CHARGING -> "⚡ Charging"
             BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
