@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * Which collapsible sections are open. Device is pinned and is not part of this.
  * Only the open set is kept; anything not in it is closed. With nothing saved yet,
- * only the defaults (Battery) are open.
+ * every section is closed (Device is pinned and not tracked here).
  */
 class SectionState private constructor(private val open: MutableSet<String>) {
 
@@ -18,7 +18,7 @@ class SectionState private constructor(private val open: MutableSet<String>) {
             "network", "audio", "codecs", "sensors", "hardware", "diagnostics"
         )
 
-        val DEFAULT_OPEN: Set<String> = setOf(BATTERY)
+        val DEFAULT_OPEN: Set<String> = emptySet()
 
         private const val PREFS_NAME = "phonecheck_prefs"
         private const val KEY_OPEN = "open_sections_v1"

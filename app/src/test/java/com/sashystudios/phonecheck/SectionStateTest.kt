@@ -8,16 +8,24 @@ import org.junit.Test
 class SectionStateTest {
 
     @Test
-    fun defaults_onlyBatteryIsOpen() {
+    fun defaults_everythingIsClosedIncludingBattery() {
         val s = SectionState.defaults()
-        assertTrue(s.isOpen("battery"))
-        SectionState.ALL.filter { it != "battery" }.forEach { assertFalse(it, s.isOpen(it)) }
+        SectionState.ALL.forEach { assertFalse(it, s.isOpen(it)) }
     }
 
     @Test
     fun nothingSaved_givesDefaults() {
         val s = SectionState.fromStorage(null)
         assertEquals(SectionState.DEFAULT_OPEN, SectionState.ALL.filter { s.isOpen(it) }.toSet())
+        assertFalse(s.isOpen("battery"))
+    }
+
+    @Test
+    fun savedState_winsOverDefaults() {
+        val s = SectionState.fromStorage("battery,cameras")
+        assertTrue(s.isOpen("battery"))
+        assertTrue(s.isOpen("cameras"))
+        assertFalse(s.isOpen("ram"))
     }
 
     @Test
