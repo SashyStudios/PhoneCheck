@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         container.addView(makeTitle("PhoneCheck"))
-        container.addView(makeSubtitle("by Sashy Studios — Full Hardware Report"))
+        container.addView(makeSubtitle("by Sashy Studios"))
         container.addView(makeDivider())
         container.addView(TextView(this).apply {
             text = "⚙️  Scanning hardware..."
@@ -642,7 +642,7 @@ class MainActivity : AppCompatActivity() {
         val displaySec = beginSection(container, "display", "🖥️ Display"); val displayBody = displaySec.body
         shareText.append("\n── DISPLAY ──\n")
         displayBody.addView(makeRow("Resolution", "${widthPx} x ${heightPx} px"))
-        displayBody.addView(makeRow("Density", "${density}x — ${dpi} DPI"))
+        displayBody.addView(makeRow("Density", "${density}x ${dpi} DPI"))
         displayBody.addView(makeRow("Refresh Rate", refreshRate))
         displayBody.addView(makeRow("Supported Rates", supportedRates))
         displaySec.setSummary("${widthPx} x ${heightPx} px, $refreshRate")
@@ -757,7 +757,7 @@ class MainActivity : AppCompatActivity() {
 
         // DIAGNOSTICS
         val diagSec = beginSection(container, "diagnostics", "🩺 Phone Diagnostics"); val diagBody = diagSec.body
-        diagShareText.append("🩺 PhoneCheck Diagnostics\n${Build.BRAND} ${Build.MODEL} — Android ${Build.VERSION.RELEASE}\n\n")
+        diagShareText.append("🩺 PhoneCheck Diagnostics\n${Build.BRAND} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n")
         buildDiagnosticsSection(diagBody, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
         diagSec.setSummary(if (diagCount > 0) (if (diagAttention == 0) "$diagCount checks, all look good" else "$diagCount checks, $diagAttention to review") else null)
         container.addView(makeDivider())
@@ -770,7 +770,7 @@ class MainActivity : AppCompatActivity() {
 
         // BUTTONS
         shareText.append("\n📱 Checked with PhoneCheck by Sashy Studios\nsashystudios.com\n")
-        diagShareText.append("\n📱 PhoneCheck by Sashy Studios — sashystudios.com\n")
+        diagShareText.append("\n📱 PhoneCheck by Sashy Studios, sashystudios.com\n")
 
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -903,51 +903,51 @@ class MainActivity : AppCompatActivity() {
         val isCharging = batteryStatusRaw == BatteryManager.BATTERY_STATUS_CHARGING
         when {
             tempC < 0 -> addDiag(container, "⚠️", "Temperature", "Unable to read temperature.")
-            tempC < 20 -> addDiag(container, "⚠️", "Temperature Cold", "${tempC}°C — Battery is cold. Charging will be slower than normal.")
-            tempC <= 38 -> addDiag(container, "✅", "Temperature Normal", "${tempC}°C — Healthy range.")
-            tempC <= 45 -> addDiag(container, "⚠️", "Temperature Warm", "${tempC}°C — Remove case and stop fast charging if possible.")
-            else -> addDiag(container, "❌", "Temperature HIGH", "${tempC}°C — STOP CHARGING IMMEDIATELY. Let phone cool in a ventilated area.")
+            tempC < 20 -> addDiag(container, "⚠️", "Temperature Cold", "${tempC}°C. Battery is cold. Charging will be slower than normal.")
+            tempC <= 38 -> addDiag(container, "✅", "Temperature Normal", "${tempC}°C. Healthy range.")
+            tempC <= 45 -> addDiag(container, "⚠️", "Temperature Warm", "${tempC}°C. Remove case and stop fast charging if possible.")
+            else -> addDiag(container, "❌", "Temperature HIGH", "${tempC}°C. STOP CHARGING IMMEDIATELY. Let phone cool in a ventilated area.")
         }
         when (batteryHealthRaw) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> addDiag(container, "✅", "Battery Health", "Good — No action needed.")
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> addDiag(container, "❌", "Battery Health", "Overheating — Stop charging, cool down the device.")
-            BatteryManager.BATTERY_HEALTH_DEAD -> addDiag(container, "❌", "Battery Health", "Battery is dead — Replacement needed.")
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> addDiag(container, "❌", "Battery Health", "Over voltage detected — Use only the original charger.")
-            BatteryManager.BATTERY_HEALTH_COLD -> addDiag(container, "⚠️", "Battery Health", "Battery too cold — Warm the phone up before charging.")
-            else -> addDiag(container, "⚠️", "Battery Health", "Unknown status — Consider a full charge cycle to recalibrate.")
+            BatteryManager.BATTERY_HEALTH_GOOD -> addDiag(container, "✅", "Battery Health", "Good. No action needed.")
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> addDiag(container, "❌", "Battery Health", "Overheating. Stop charging, cool down the device.")
+            BatteryManager.BATTERY_HEALTH_DEAD -> addDiag(container, "❌", "Battery Health", "Battery is dead. Replacement needed.")
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> addDiag(container, "❌", "Battery Health", "Over voltage detected. Use only the original charger.")
+            BatteryManager.BATTERY_HEALTH_COLD -> addDiag(container, "⚠️", "Battery Health", "Battery too cold. Warm the phone up before charging.")
+            else -> addDiag(container, "⚠️", "Battery Health", "Unknown status. Consider a full charge cycle to recalibrate.")
         }
         when {
-            batteryPct in 20..80 -> addDiag(container, "✅", "Charge Level Optimal", "${batteryPct}% — Ideal range.")
-            batteryPct > 95 && isCharging -> addDiag(container, "⚠️", "Stop Charging Soon", "${batteryPct}% — Keeping Li-ion at 100% for extended periods degrades capacity.")
-            batteryPct < 5 -> addDiag(container, "❌", "Critical Battery", "${batteryPct}% — Charge immediately.")
-            batteryPct < 20 -> addDiag(container, "⚠️", "Charge Level Low", "${batteryPct}% — Charge soon.")
-            else -> addDiag(container, "✅", "Charge Level Good", "${batteryPct}% — Looking good.")
+            batteryPct in 20..80 -> addDiag(container, "✅", "Charge Level Optimal", "${batteryPct}%. Ideal range.")
+            batteryPct > 95 && isCharging -> addDiag(container, "⚠️", "Stop Charging Soon", "${batteryPct}%. Keeping Li-ion at 100% for extended periods degrades capacity.")
+            batteryPct < 5 -> addDiag(container, "❌", "Critical Battery", "${batteryPct}%. Charge immediately.")
+            batteryPct < 20 -> addDiag(container, "⚠️", "Charge Level Low", "${batteryPct}%. Charge soon.")
+            else -> addDiag(container, "✅", "Charge Level Good", "${batteryPct}%. Looking good.")
         }
         container.addView(makeDiagHeader("🧠 Memory"))
         val totalRamMb = memInfo.totalMem / (1024 * 1024); val availRamMb = memInfo.availMem / (1024 * 1024)
         val ramUsedPct = ((totalRamMb - availRamMb) * 100 / totalRamMb).toInt()
         when {
             memInfo.lowMemory -> addDiag(container, "❌", "RAM Critical", "System is in low memory state. Close apps immediately.")
-            ramUsedPct > 90 -> addDiag(container, "⚠️", "RAM Very High", "${ramUsedPct}% used — Close background apps to improve performance.")
-            ramUsedPct > 75 -> addDiag(container, "⚠️", "RAM High", "${ramUsedPct}% used — Consider closing unused apps.")
-            else -> addDiag(container, "✅", "RAM Normal", "${ramUsedPct}% used — Memory usage is healthy.")
+            ramUsedPct > 90 -> addDiag(container, "⚠️", "RAM Very High", "${ramUsedPct}% used. Close background apps to improve performance.")
+            ramUsedPct > 75 -> addDiag(container, "⚠️", "RAM High", "${ramUsedPct}% used. Consider closing unused apps.")
+            else -> addDiag(container, "✅", "RAM Normal", "${ramUsedPct}% used. Memory usage is healthy.")
         }
         container.addView(makeDiagHeader("💾 Storage"))
         val freeStorageGb = internalStats.freeBytes / (1024 * 1024 * 1024); val totalStorageGb = internalStats.totalBytes / (1024 * 1024 * 1024)
         val storageUsedPct = if (internalStats.totalBytes > 0L) ((internalStats.totalBytes - internalStats.freeBytes) * 100L / internalStats.totalBytes).toInt() else 0
         when {
-            storageUsedPct > 95 -> addDiag(container, "❌", "Storage Critical", "${storageUsedPct}% full — ${freeStorageGb}GB free.")
-            storageUsedPct > 85 -> addDiag(container, "⚠️", "Storage Low", "${storageUsedPct}% full — Free up space soon.")
-            else -> addDiag(container, "✅", "Storage Healthy", "${storageUsedPct}% used — ${freeStorageGb}GB free.")
+            storageUsedPct > 95 -> addDiag(container, "❌", "Storage Critical", "${storageUsedPct}% full. ${freeStorageGb}GB free.")
+            storageUsedPct > 85 -> addDiag(container, "⚠️", "Storage Low", "${storageUsedPct}% full. Free up space soon.")
+            else -> addDiag(container, "✅", "Storage Healthy", "${storageUsedPct}% used. ${freeStorageGb}GB free.")
         }
         container.addView(makeDiagHeader("📡 Network"))
         if (networkCaps == null) {
             addDiag(container, "❌", "No Connection", "No active network detected.")
         } else if (wifiSignal != null) {
             when {
-                wifiSignal >= 4 -> addDiag(container, "✅", "WiFi Signal Strong", "$wifiSignal/5 bars — Excellent.")
-                wifiSignal >= 2 -> addDiag(container, "⚠️", "WiFi Signal Fair", "$wifiSignal/5 bars — Move closer to your router.")
-                else -> addDiag(container, "❌", "WiFi Signal Weak", "$wifiSignal/5 bars — Very weak.")
+                wifiSignal >= 4 -> addDiag(container, "✅", "WiFi Signal Strong", "$wifiSignal/5 bars. Excellent.")
+                wifiSignal >= 2 -> addDiag(container, "⚠️", "WiFi Signal Fair", "$wifiSignal/5 bars. Move closer to your router.")
+                else -> addDiag(container, "❌", "WiFi Signal Weak", "$wifiSignal/5 bars. Very weak.")
             }
         }
     }
@@ -1262,7 +1262,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, shareText.toString())
-            putExtra(Intent.EXTRA_SUBJECT, "My Phone Specs — PhoneCheck by Sashy Studios")
+            putExtra(Intent.EXTRA_SUBJECT, "My Phone Specs: PhoneCheck by Sashy Studios")
         }, "Share your phone specs"))
     }
 
@@ -1270,7 +1270,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, diagShareText.toString())
-            putExtra(Intent.EXTRA_SUBJECT, "My Phone Diagnostics — PhoneCheck by Sashy Studios")
+            putExtra(Intent.EXTRA_SUBJECT, "My Phone Diagnostics: PhoneCheck by Sashy Studios")
         }, "Share your diagnostics"))
     }
 
@@ -1304,7 +1304,7 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, "📱 PhoneCheck by Sashy Studios\nsashystudios.com\n\n$sectionContent")
-                        putExtra(Intent.EXTRA_SUBJECT, "$text — PhoneCheck by Sashy Studios")
+                        putExtra(Intent.EXTRA_SUBJECT, "$text: PhoneCheck by Sashy Studios")
                     }, "Share $text"))
                 }
             })
@@ -1568,11 +1568,11 @@ class MainActivity : AppCompatActivity() {
                 typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD); setPadding(0, 0, 0, 12)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "PhoneCheck just showed you what your phone is capable of. SeekShot unlocks 100% of your camera hardware — every lens, every megapixel, every frame rate your device can physically shoot."
+                text = "PhoneCheck just showed you what your phone is capable of. SeekShot unlocks 100% of your camera hardware: every lens, every megapixel, every frame rate your device can physically shoot."
                 textSize = 13f; setTextColor(Color.parseColor("#CCCCCC")); setPadding(0, 0, 0, 20)
             })
             addView(Button(this@MainActivity).apply {
-                text = "Learn More — SeekShot  →"; textSize = 13f; setTextColor(Color.parseColor("#1A1A1A")); setBackgroundColor(Color.parseColor("#00FF88"))
+                text = "Learn more about SeekShot  →"; textSize = 13f; setTextColor(Color.parseColor("#1A1A1A")); setBackgroundColor(Color.parseColor("#00FF88"))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 setOnClickListener {
                     startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://sashystudios.com/#seekshot")))
