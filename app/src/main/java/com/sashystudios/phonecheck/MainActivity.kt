@@ -754,7 +754,7 @@ class MainActivity : AppCompatActivity() {
         val diagSec = beginSection(container, "diagnostics", "🩺 Phone Diagnostics"); val diagBody = diagSec.body
         diagShareText.append("🩺 PhoneCheck Diagnostics\n${Build.BRAND} ${Build.MODEL} — Android ${Build.VERSION.RELEASE}\n\n")
         buildDiagnosticsSection(diagBody, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
-        diagSec.setSummary(if (diagCount > 0) (if (diagAttention == 0) "$diagCount checks, all look good" else "$diagCount checks, $diagAttention need attention") else null)
+        diagSec.setSummary(if (diagCount > 0) (if (diagAttention == 0) "$diagCount checks, all look good" else "$diagCount checks, $diagAttention to review") else null)
         container.addView(makeDivider())
 
         // SEEKSHOT CALLOUT (hidden until SeekShot is ready to be advertised; set showSeekShotCallout to true to bring it back)
