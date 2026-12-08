@@ -465,8 +465,11 @@ object BatteryDiagnostics {
             reasons.add("Battery is at ${"%.1f".format(Locale.US, tempC)}°C. Heat speeds up wear and can skew readings.")
         }
 
+        // Kept so it can be dropped again below when the verdict is only "needs a test" / "not enough data"
+        var heavyDrainReason: String? = null
         if (heavyDrain && currentMa != null) {
-            reasons.add("Drawing ${fmtMa(currentMa)} right now with the screen on. That is not a verdict on the battery, since a bright screen or a test that just finished can cause it. Wait a minute with the screen dim and tap Refresh to re-check.")
+            heavyDrainReason = "Drawing ${fmtMa(currentMa)} right now with the screen on. That is not a verdict on the battery, since a bright screen or a test that just finished can cause it. Wait a minute with the screen dim and tap Refresh to re-check."
+            reasons.add(heavyDrainReason)
         }
 
         if (drainingWhilePlugged && signedNowMa != null) {
@@ -520,6 +523,11 @@ object BatteryDiagnostics {
             needsTest -> Verdict.NEEDS_TEST
             lowUnconfirmed || highUnconfirmed || correctedHeld || (counterScaleOff && !useCorrected) -> Verdict.UNCONFIRMED
             else -> Verdict.NOT_ENOUGH_DATA
+        }
+
+        // With no real verdict yet, a high-draw note only distracts. The charger/cable reason stays.
+        if (heavyDrainReason != null && (verdict == Verdict.NEEDS_TEST || verdict == Verdict.NOT_ENOUGH_DATA)) {
+            reasons.remove(heavyDrainReason)
         }
 
         if (capacityForVerdict == null && (cyclesWorn || cyclesAging)) {
