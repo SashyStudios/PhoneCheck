@@ -1317,7 +1317,7 @@ class MainActivity : AppCompatActivity() {
      * whether the section is open or closed.
      */
     private inner class SectionHandle(val id: String, val header: LinearLayout, val body: LinearLayout,
-                                      private val chevron: TextView, private val summaryView: TextView) {
+                                      private val chevron: TextView, private val summaryView: TextView, private val shareButton: TextView) {
         private var summary = FALLBACK_SUMMARY
         private val title: CharSequence = (header.getChildAt(0) as LinearLayout).getChildAt(0).let { (it as TextView).text }
 
@@ -1331,6 +1331,8 @@ class MainActivity : AppCompatActivity() {
         /** Shows or hides the body. Does not save and does not scroll. */
         fun apply(open: Boolean, animate: Boolean) {
             body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+            // The row's share button only shows while its section is open
+            shareButton.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
             val target = if (open) 90f else 0f
             if (animate) chevron.animate().rotation(target).setDuration(150L).start() else chevron.rotation = target
             refresh()
@@ -1374,7 +1376,8 @@ class MainActivity : AppCompatActivity() {
         }
         header.addView(titleColumn, 0)
         // The share icon keeps its own tap, now with a full-size target and a spoken label
-        (header.getChildAt(1) as TextView).apply {
+        val shareButton = header.getChildAt(1) as TextView
+        shareButton.apply {
             minWidth = dpPx(48); minHeight = dpPx(48); gravity = android.view.Gravity.CENTER
             contentDescription = "Share $title"
         }
@@ -1382,7 +1385,7 @@ class MainActivity : AppCompatActivity() {
         header.minimumHeight = dpPx(48)
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val handle = SectionHandle(id, header, body, chevron, summaryView)
+        val handle = SectionHandle(id, header, body, chevron, summaryView, shareButton)
         header.isClickable = true
         header.isFocusable = true
         header.setOnClickListener { handle.toggleAndSave() }
