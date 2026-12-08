@@ -985,6 +985,10 @@ class MainActivity : AppCompatActivity() {
         }
         BatteryTests.pathAdvice(this).forEach { container.addView(makeRow("Finding", it)) }
         container.addView(buildBatteryButtons())
+        // Shown until a Stress Test has been run once (its saved result is what hides it)
+        if (BatteryHistory.loadTest(this, "stress") == null) {
+            container.addView(makeNote("The Stress Test works at any charge level."))
+        }
         container.addView(Button(this).apply {
             text = "🔄 Refresh"; textSize = 12f; setTextColor(Color.parseColor("#00FF88")); setBackgroundColor(Color.parseColor("#333333"))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 12) }
