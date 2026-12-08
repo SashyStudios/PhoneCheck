@@ -906,7 +906,7 @@ class MainActivity : AppCompatActivity() {
             tempC < 20 -> addDiag(container, "⚠️", "Temperature Cold", "${tempC}°C. Battery is cold. Charging will be slower than normal.")
             tempC <= 38 -> addDiag(container, "✅", "Temperature Normal", "${tempC}°C. Healthy range.")
             tempC <= 45 -> addDiag(container, "⚠️", "Temperature Warm", "${tempC}°C. Remove case and stop fast charging if possible.")
-            else -> addDiag(container, "❌", "Temperature HIGH", "${tempC}°C. STOP CHARGING IMMEDIATELY. Let phone cool in a ventilated area.")
+            else -> addDiag(container, "❌", "Temperature HIGH", "Battery is hot at ${tempC}°C. Let the phone cool down before charging or heavy use. If it gets this hot while idle, check the charger and cable.")
         }
         when (batteryHealthRaw) {
             BatteryManager.BATTERY_HEALTH_GOOD -> addDiag(container, "✅", "Battery Health", "Good. No action needed.")
