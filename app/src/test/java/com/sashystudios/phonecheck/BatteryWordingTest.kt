@@ -97,12 +97,17 @@ class BatteryWordingTest {
     }
 
     @Test
-    fun accuracy_roundsUpToNextFive_minimumFive() {
+    fun accuracy_roundsUpToNextFive_minimumTen() {
         // 29.5 mAh steps: 59 mAh rise is 50% (exact), 300 mAh rise is 9.8% so 10
         assertEquals(50, BatteryDiagnostics.accuracyPercent(29.5, 59.0))
         assertEquals(10, BatteryDiagnostics.accuracyPercent(29.5, 300.0))
-        // very fine steps never go below 5
-        assertEquals(5, BatteryDiagnostics.accuracyPercent(0.001, 300.0))
+        // very fine steps never go below 10
+        assertEquals(10, BatteryDiagnostics.accuracyPercent(0.001, 300.0))
+        // 29.5 mAh steps on a 600 mAh rise is 4.9%, which the floor lifts to 10
+        assertEquals(10, BatteryDiagnostics.accuracyPercent(29.5, 600.0))
+        // above the floor, rounding up to the next 5 still applies: 60 mAh step on 300 mAh is 20%, 70 mAh is 23.3% so 25
+        assertEquals(20, BatteryDiagnostics.accuracyPercent(60.0, 300.0))
+        assertEquals(25, BatteryDiagnostics.accuracyPercent(70.0, 300.0))
         // 3 mAh step on a 59 mAh rise is 5.08%, which rounds up to 10
         assertEquals(10, BatteryDiagnostics.accuracyPercent(3.0, 59.0))
     }

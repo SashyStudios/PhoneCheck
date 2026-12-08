@@ -617,12 +617,12 @@ object BatteryDiagnostics {
 
     /**
      * How far off a corrected capacity could be, from the counter's step size: step / pooled rise, rounded up to
-     * the next 5%, never below 5%. Null when the step size is unknown.
+     * the next 5%, never below 10%. Null when the step size is unknown.
      */
     internal fun accuracyPercent(stepMah: Double, riseMah: Double): Int? {
         if (stepMah <= 0.0 || riseMah <= 0.0) return null
         val raw = stepMah / riseMah * 100.0
-        return Math.max(5, (Math.ceil(raw / 5.0 - 1e-9) * 5.0).toInt())
+        return Math.max(10, (Math.ceil(raw / 5.0 - 1e-9) * 5.0).toInt())
     }
 
     /** Closing sentence of the counter-scaling reason. */
