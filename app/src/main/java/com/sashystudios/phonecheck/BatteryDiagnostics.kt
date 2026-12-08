@@ -379,7 +379,7 @@ object BatteryDiagnostics {
             }
             reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that and is based on %s. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number", poolBasis(poolTests, poolRiseMah)))
             if (thinEvidence) {
-                reasons.add(String.format(Locale.US, "That is still thin evidence (the counter has risen only %.0f mAh across these tests, and PhoneCheck wants at least %.0f mAh before judging wear from it), so run another Charging Test to confirm.", poolRiseMah, COUNTER_POOL_MIN_RISE_MAH))
+                reasons.add(String.format(Locale.US, "That is still thin evidence (the counter has risen only %.0f mAh across these tests, and PhoneCheck wants at least %.0f mAh before judging wear from it).", poolRiseMah, COUNTER_POOL_MIN_RISE_MAH))
             }
         } else if (needsLowerStart) {
             reasons.add("To measure how much charge this battery holds, PhoneCheck needs a Charging Test that starts below $COUNTER_CHECK_MAX_START_PCT%. Your battery is at $levelPct% now, so it can't be measured yet. Use the phone until it drops below $COUNTER_CHECK_MAX_START_PCT%, then run the Charging Test.")
