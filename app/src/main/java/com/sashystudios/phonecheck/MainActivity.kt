@@ -434,7 +434,6 @@ class MainActivity : AppCompatActivity() {
                             android.graphics.ImageFormat.YUV_420_888 -> formatNames.add("YUV_420_888")
                             android.graphics.ImageFormat.DEPTH16 -> formatNames.add("DEPTH16")
                             android.graphics.ImageFormat.DEPTH_POINT_CLOUD -> formatNames.add("DEPTH_POINT_CLOUD")
-                            0x26 -> if (Build.VERSION.SDK_INT >= 28) formatNames.add("HEIC")
                             else -> formatNames.add(imageFormatName(format) ?: "Format $format")
                         }
                     }
@@ -1618,11 +1617,13 @@ internal fun spokenName(raw: String): String =
 
 /**
  * Names for image formats the camera lists that have no entry in the main list above. Values checked against
- * android.graphics.ImageFormat (API 36): PRIVATE 34, YCBCR_P010 54, YV12 842094169, HEIC 1212500294, Y8 538982489.
+ * android.graphics.ImageFormat (API 36): PRIVATE 34, RAW10 37, RAW12 38, YCBCR_P010 54, YV12 842094169, HEIC 1212500294, Y8 538982489.
  * Written as numbers because some of the constants are newer than minSdk 26.
  */
 internal fun imageFormatName(format: Int): String? = when (format) {
     34 -> "PRIVATE"
+    37 -> "RAW10"
+    38 -> "RAW12"
     54 -> "YCBCR_P010"
     842094169 -> "YV12"
     1212500294 -> "HEIC"

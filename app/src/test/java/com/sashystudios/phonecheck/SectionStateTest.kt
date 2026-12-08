@@ -87,6 +87,8 @@ class ImageFormatNameTest {
     @Test
     fun knownValuesGetNames() {
         assertEquals("PRIVATE", imageFormatName(34))
+        assertEquals("RAW10", imageFormatName(37))
+        assertEquals("RAW12", imageFormatName(38))
         assertEquals("YCBCR_P010", imageFormatName(54))
         assertEquals("YV12", imageFormatName(842094169))
         assertEquals("HEIC", imageFormatName(1212500294))
