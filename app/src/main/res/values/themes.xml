@@ -1,8 +1,25 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.PhoneCheck" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    <!--
+        PhoneCheck is dark-only: the screen is always dark, so dialogs are dark too, whatever the phone's
+        light or dark setting. Surface #333333, white text, Electric Green #00FF88 for buttons, progress
+        bars and the text cursor.
+    -->
+    <style name="Base.Theme.PhoneCheck" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#00FF88</item>
+        <item name="colorOnPrimary">#1A1A1A</item>
+        <item name="colorSecondary">#00FF88</item>
+        <item name="colorOnSecondary">#1A1A1A</item>
+        <item name="colorAccent">#00FF88</item>
+        <item name="colorControlActivated">#00FF88</item>
+        <item name="colorSurface">#333333</item>
+        <item name="colorSurfaceContainerHigh">#333333</item>
+        <item name="colorSurfaceContainerHighest">#333333</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnSurfaceVariant">#FFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#FFFFFF</item>
+        <item name="android:windowBackground">#1A1A1A</item>
+        <item name="android:colorBackgroundFloating">#333333</item>
     </style>
 
     <style name="Theme.PhoneCheck" parent="Base.Theme.PhoneCheck" />
