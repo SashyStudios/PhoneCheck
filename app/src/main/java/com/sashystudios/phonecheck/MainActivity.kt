@@ -732,7 +732,10 @@ class MainActivity : AppCompatActivity() {
         allSensors.sortedBy { getFriendlySensorName(it) }.forEach { sensor ->
             val displayName = getFriendlySensorName(sensor)
             val shareName = displayName.replace(Regex("""\s{2}\[.*?]"""), "").trim()
-            sensorsBody.addView(makeRow("✓", displayName, shareValue = shareName))
+            // Share line is "✓ Name" (no colon); makeRow would write "✓: Name"
+            sensorsBody.addView(makeRow("✓", displayName, includeInShare = false))
+            shareText.append("✓ $shareName\n")
+            sectionTexts[currentSection]?.append("✓ $shareName\n")
         }
         sensorsSec.setSummary("${allSensors.size} detected")
         container.addView(makeDivider())
