@@ -666,7 +666,8 @@ class MainActivity : AppCompatActivity() {
         // A device with no Wi-Fi service (or a blocked lookup) gives null here, and the Wi-Fi rows are skipped
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val wifiInfo = try { wifiManager?.connectionInfo } catch (e: Exception) { null }
-        val wifiSignal: Int? = wifiInfo?.let { WifiManager.calculateSignalLevel(it.rssi, 5) }
+        // Only meaningful while WiFi is the connected network (a disconnected radio reports the lowest level)
+        val wifiSignal: Int? = if (hasWifi) wifiInfo?.let { WifiManager.calculateSignalLevel(it.rssi, 5) } else null
         val wifiStandard = if (wifiInfo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             when (wifiInfo.wifiStandard) {
                 4 -> "WiFi 4 (802.11n)"; 5 -> "WiFi 5 (802.11ac)"; 6 -> "WiFi 6 (802.11ax)"
@@ -683,8 +684,10 @@ class MainActivity : AppCompatActivity() {
         val networkSec = beginSection(container, "network", "📡 Network & Connectivity"); val networkBody = networkSec.body
         shareText.append("\n── NETWORK ──\n")
         networkBody.addView(makeRow("WiFi", if (hasWifi) "✅ Connected" else "❌ Not Connected"))
-        if (wifiSignal != null) {
+        if (wifiInfo != null) {
             networkBody.addView(makeRow("WiFi Standard", wifiStandard))
+        }
+        if (wifiSignal != null) {
             networkBody.addView(makeRow("WiFi Signal", "$wifiSignal / 5 bars"))
         }
         networkBody.addView(makeRow("Down Speed", downSpeed))
