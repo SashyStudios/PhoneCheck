@@ -512,7 +512,8 @@ class MainActivity : AppCompatActivity() {
             val mimeTypes = codecs.flatMap { it.supportedTypes.toList() }.distinct().sorted()
             val codecFriendly = mapOf(
                 "video/avc" to "H.264 (AVC)", "video/hevc" to "H.265 (HEVC)", "video/av01" to "AV1",
-                "video/vp8" to "VP8", "video/vp9" to "VP9", "video/mp4v-es" to "MPEG-4",
+                "video/vp8" to "VP8", "video/vp9" to "VP9",
+                "video/x-vnd.on2.vp8" to "VP8", "video/x-vnd.on2.vp9" to "VP9", "video/mp4v-es" to "MPEG-4",
                 "video/3gpp" to "H.263", "video/apv" to "APV (Professional Video)",
                 "audio/mp4a-latm" to "AAC", "audio/mpeg" to "MP3", "audio/vorbis" to "Vorbis",
                 "audio/opus" to "Opus", "audio/flac" to "FLAC", "audio/raw" to "PCM Raw",
