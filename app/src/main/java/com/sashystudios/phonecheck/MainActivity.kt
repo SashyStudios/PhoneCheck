@@ -149,6 +149,9 @@ class MainActivity : AppCompatActivity() {
         Sensor.TYPE_HEADING to "Heading Sensor"
     )
 
+    /** Wake-up sensors can share a name with their non-wake-up twin; mark them so the two are told apart. */
+    private fun wakeUpSuffix(sensor: Sensor): String = if (sensor.isWakeUpSensor) " (wake-up)" else ""
+
     private fun getFriendlySensorName(sensor: Sensor): String {
         sensorTypeNames[sensor.type]?.let { return "$it  [${sensor.name}]" }
         val raw = sensor.name.lowercase()
@@ -729,8 +732,8 @@ class MainActivity : AppCompatActivity() {
         val allSensors = sensorManager?.getSensorList(Sensor.TYPE_ALL) ?: emptyList()
         val sensorsSec = beginSection(container, "sensors", "🔬 Sensors (${allSensors.size} detected)"); val sensorsBody = sensorsSec.body
         shareText.append("\n── SENSORS (${allSensors.size} detected) ──\n")
-        allSensors.sortedBy { getFriendlySensorName(it) }.forEach { sensor ->
-            val displayName = getFriendlySensorName(sensor)
+        allSensors.sortedBy { getFriendlySensorName(it) + wakeUpSuffix(it) }.forEach { sensor ->
+            val displayName = getFriendlySensorName(sensor) + wakeUpSuffix(sensor)
             val shareName = displayName.replace(Regex("""\s{2}\[.*?]"""), "").trim()
             // Share line is "✓ Name" (no colon); makeRow would write "✓: Name"
             sensorsBody.addView(makeRow("✓", displayName, includeInShare = false))
