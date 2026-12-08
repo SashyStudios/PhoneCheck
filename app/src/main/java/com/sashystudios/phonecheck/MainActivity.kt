@@ -1001,7 +1001,7 @@ class MainActivity : AppCompatActivity() {
         // Time of this build, shown on screen only (not added to the share text)
         container.addView(TextView(this).apply {
             text = "Updated " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-            textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, 0, 0, 8)
+            textSize = 11f; setTextColor(Color.parseColor("#888888")); setPadding(0, 0, 0, 8)
         })
 
         // Verdict first, with the reasons and next steps right under it
@@ -1232,7 +1232,7 @@ class MainActivity : AppCompatActivity() {
                 })
             })
             addView(TextView(this@MainActivity).apply {
-                text = advice; textSize = 12f; setTextColor(Color.parseColor("#AAAAAA")); setPadding(26, 2, 0, 0)
+                text = advice; textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(26, 2, 0, 0)
             })
         })
     }
@@ -1298,7 +1298,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun makeSubtitle(text: String) = TextView(this).apply {
-        this.text = text; textSize = 13f; setTextColor(Color.parseColor("#666666")); setPadding(0, 0, 0, 24)
+        this.text = text; textSize = 13f; setTextColor(Color.parseColor("#888888")); setPadding(0, 0, 0, 24)
     }
 
     private fun makeSectionHeader(text: String): LinearLayout {
@@ -1456,7 +1456,7 @@ class MainActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(0, 6, 0, 6)
             addView(TextView(this@MainActivity).apply {
-                text = label; textSize = 12f; setTextColor(Color.parseColor("#999999"))
+                text = label; textSize = 12f; setTextColor(Color.parseColor("#888888"))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(TextView(this@MainActivity).apply {
@@ -1583,7 +1583,7 @@ class MainActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(32, 32, 32, 32)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#0D1F0D")); setStroke(1, Color.parseColor("#00FF88")); cornerRadius = 24f
+                setColor(Color.parseColor("#111111")); setStroke(1, Color.parseColor("#00FF88")); cornerRadius = 24f
             }
             addView(TextView(this@MainActivity).apply {
                 text = "📷  Unlock Your Camera Hardware"; textSize = 16f; setTextColor(Color.parseColor("#00FF88"))
@@ -1591,7 +1591,7 @@ class MainActivity : AppCompatActivity() {
             })
             addView(TextView(this@MainActivity).apply {
                 text = "PhoneCheck just showed you what your phone is capable of. SeekShot unlocks 100% of your camera hardware: every lens, every megapixel, every frame rate your device can physically shoot."
-                textSize = 13f; setTextColor(Color.parseColor("#CCCCCC")); setPadding(0, 0, 0, 20)
+                textSize = 13f; setTextColor(Color.parseColor("#FFFFFF")); setPadding(0, 0, 0, 20)
             })
             addView(Button(this@MainActivity).apply {
                 text = "Learn more about SeekShot  →"; textSize = 13f; setTextColor(Color.parseColor("#1A1A1A")); setBackgroundColor(Color.parseColor("#00FF88"))

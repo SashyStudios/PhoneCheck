@@ -65,10 +65,10 @@ object BatteryDiagnostics {
         NORMAL_AGING("✅", "Normal aging", "#9BE564"),
         WORN("⚠️", "Worn", "#FFB300"),
         DRAINING("⚠️", "Draining", "#FFB300"),
-        PROBLEM("❌", "Problem", "#FF5555"),
+        PROBLEM("❌", "Problem", "#FF4444"),
         UNCONFIRMED("❓", "Capacity unconfirmed", "#FFB300"),
         NEEDS_TEST("❓", "Needs a test to measure", "#FFB300"),
-        NOT_ENOUGH_DATA("ℹ️", "Not enough data", "#999999")
+        NOT_ENOUGH_DATA("ℹ️", "Not enough data", "#888888")
     }
 
     data class Report(
