@@ -703,11 +703,13 @@ class MainActivity : AppCompatActivity() {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val audioSec = beginSection(container, "audio", "🔊 Audio"); val audioBody = audioSec.body
         shareText.append("\n── AUDIO ──\n")
-        audioBody.addView(makeRow("Max Volume Steps", audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toString()))
+        val volumeSteps = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audioBody.addView(makeRow("Max Volume Steps", volumeSteps.toString()))
         audioBody.addView(makeRow("Wired Headphones", if (audioManager.isWiredHeadsetOn) "✅ Connected" else "❌ Not Connected"))
         audioBody.addView(makeRow("Bluetooth Audio", if (audioManager.isBluetoothA2dpOn) "✅ Connected" else "❌ Not Connected"))
         audioBody.addView(makeRow("Low Latency Audio", if (pm.hasSystemFeature("android.hardware.audio.low_latency")) "✅ Yes" else "❌ No"))
         audioBody.addView(makeRow("Pro Audio", if (pm.hasSystemFeature("android.hardware.audio.pro")) "✅ Yes" else "❌ No"))
+        audioSec.setSummary("$volumeSteps volume steps")
         container.addView(makeDivider())
 
         // CODECS
@@ -739,6 +741,11 @@ class MainActivity : AppCompatActivity() {
         hardwareBody.addView(makeRow("Gyroscope", if (pm.hasSystemFeature("android.hardware.sensor.gyroscope")) "✅ Yes" else "❌ No"))
         hardwareBody.addView(makeRow("Barometer", if (pm.hasSystemFeature("android.hardware.sensor.barometer")) "✅ Yes" else "❌ No"))
         hardwareBody.addView(makeRow("Step Counter", if (pm.hasSystemFeature("android.hardware.sensor.stepcounter")) "✅ Yes" else "❌ No"))
+        // The six Yes/No rows above, counted from what they already show (no extra queries)
+        val hardwareYes = (0 until hardwareBody.childCount).count { i ->
+            ((hardwareBody.getChildAt(i) as LinearLayout).getChildAt(1) as TextView).text == "✅ Yes"
+        }
+        hardwareSec.setSummary("$hardwareYes of 6 present")
         hardwareBody.addView(makeRow("Vulkan", vulkanLevel))
         hardwareBody.addView(makeRow("OpenGL ES", data.openGlVersion))
         container.addView(makeDivider())
