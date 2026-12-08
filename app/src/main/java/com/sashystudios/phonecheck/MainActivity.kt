@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         val openGlVersion = getOpenGlVersion()
         val cpuFreq = try {
             val freq = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").readText().trim().toLong()
-            "${freq / 1000} MHz (${String.format("%.2f", freq / 1_000_000.0)} GHz)"
+            "${freq / 1000} MHz (${String.format(java.util.Locale.US, "%.2f", freq / 1_000_000.0)} GHz)"
         } catch (e: Exception) { "Not accessible" }
 
         // ── EXPANDED camera scan ─────────────────────────────────────────
@@ -272,16 +272,16 @@ class MainActivity : AppCompatActivity() {
 
                     // Optics
                     val focalLengths = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
-                    val focalStr = focalLengths?.joinToString(", ") { "%.2fmm".format(it) } ?: "Unknown"
+                    val focalStr = focalLengths?.joinToString(", ") { "%.2fmm".format(java.util.Locale.US, it) } ?: "Unknown"
                     val apertures = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
-                    val apertureStr = apertures?.joinToString(", ") { "f/%.1f".format(it) } ?: "Unknown"
+                    val apertureStr = apertures?.joinToString(", ") { "f/%.1f".format(java.util.Locale.US, it) } ?: "Unknown"
                     val oisModes = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
                     val hasOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
                     val minFocusDiopters = chars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
                     val minFocusStr = when {
                         minFocusDiopters == null -> "Unknown"
                         minFocusDiopters == 0f -> "Fixed focus (infinity)"
-                        else -> "%.2f m (min)".format(1f / minFocusDiopters)
+                        else -> "%.2f m (min)".format(java.util.Locale.US, 1f / minFocusDiopters)
                     }
                     val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) ?: false
 
@@ -330,13 +330,13 @@ class MainActivity : AppCompatActivity() {
                     // JPEG max output
                     val maxRes = streamMap?.getOutputSizes(android.graphics.ImageFormat.JPEG)?.maxByOrNull { it.width * it.height }
                     val maxResStr = maxRes?.let { "${it.width} x ${it.height}" } ?: "Unknown"
-                    val maxMp = maxRes?.let { "%.1f MP".format(it.width * it.height / 1_000_000.0) } ?: ""
+                    val maxMp = maxRes?.let { "%.1f MP".format(java.util.Locale.US, it.width * it.height / 1_000_000.0) } ?: ""
 
                     // TRUE sensor pixel array — SENSOR_INFO_PIXEL_ARRAY_SIZE
                     // This reveals actual sensor MP regardless of JPEG downsampling
                     val pixelArray = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
                     val sensorPixelArrayStr = pixelArray?.let { "${it.width} x ${it.height}" } ?: "Unknown"
-                    val sensorArrayMp = pixelArray?.let { "%.1f MP".format(it.width * it.height / 1_000_000.0) } ?: ""
+                    val sensorArrayMp = pixelArray?.let { "%.1f MP".format(java.util.Locale.US, it.width * it.height / 1_000_000.0) } ?: ""
 
                     // Full sensor size for ultra-high-resolution cameras (API 31+)
                     var fullSensorStr = ""
@@ -344,7 +344,7 @@ class MainActivity : AppCompatActivity() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                             capabilities.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR)) {
                             chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION)?.let {
-                                fullSensorStr = "${it.width} x ${it.height} (${"%.1f MP".format(it.width * it.height / 1_000_000.0)})"
+                                fullSensorStr = "${it.width} x ${it.height} (${"%.1f MP".format(java.util.Locale.US, it.width * it.height / 1_000_000.0)})"
                             }
                         }
                     } catch (e: Exception) { fullSensorStr = "" }
@@ -356,7 +356,7 @@ class MainActivity : AppCompatActivity() {
 
                     // Physical sensor size in mm
                     val physicalSize = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
-                    val physicalSizeStr = physicalSize?.let { "%.2f x %.2f mm".format(it.width, it.height) } ?: "Unknown"
+                    val physicalSizeStr = physicalSize?.let { "%.2f x %.2f mm".format(java.util.Locale.US, it.width, it.height) } ?: "Unknown"
 
                     // RAW output sizes (if RAW supported)
                     var rawMaxResStr = "N/A"
@@ -365,7 +365,7 @@ class MainActivity : AppCompatActivity() {
                         val rawSizes = streamMap.getOutputSizes(android.graphics.ImageFormat.RAW_SENSOR)
                         rawSizes?.maxByOrNull { it.width * it.height }?.let { rawMax ->
                             rawMaxResStr = "${rawMax.width} x ${rawMax.height}"
-                            rawMaxMp = "%.1f MP".format(rawMax.width * rawMax.height / 1_000_000.0)
+                            rawMaxMp = "%.1f MP".format(java.util.Locale.US, rawMax.width * rawMax.height / 1_000_000.0)
                         }
                     }
 
@@ -400,11 +400,11 @@ class MainActivity : AppCompatActivity() {
                     // Zoom
                     val zoomRangeStr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.let {
-                            "%.1fx – %.1fx".format(it.lower, it.upper)
+                            "%.1fx – %.1fx".format(java.util.Locale.US, it.lower, it.upper)
                         } ?: "N/A"
                     } else "N/A (API 30+)"
                     val maxDigitalZoom = chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
-                    val maxDigitalZoomStr = maxDigitalZoom?.let { "%.1fx".format(it) } ?: "Unknown"
+                    val maxDigitalZoomStr = maxDigitalZoom?.let { "%.1fx".format(java.util.Locale.US, it) } ?: "Unknown"
 
                     // AF modes
                     val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
