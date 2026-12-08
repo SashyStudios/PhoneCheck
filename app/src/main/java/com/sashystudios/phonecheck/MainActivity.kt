@@ -537,6 +537,7 @@ class MainActivity : AppCompatActivity() {
         shareText.clear(); diagShareText.clear()
         sectionState = SectionState.load(this)
         sectionHandles.clear()
+        diagCount = 0; diagAttention = 0
         val scrollView = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#1A1A1A")) }
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 48) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -575,6 +576,7 @@ class MainActivity : AppCompatActivity() {
         procBody.addView(makeRow("Primary ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"))
         procBody.addView(makeRow("All ABIs", Build.SUPPORTED_ABIS.joinToString(", ")))
         procBody.addView(makeRow("Max CPU Frequency", data.cpuFreq))
+        procSec.setSummary("${Build.HARDWARE}, ${Runtime.getRuntime().availableProcessors()} cores")
         container.addView(makeDivider())
 
         // GPU
@@ -591,6 +593,7 @@ class MainActivity : AppCompatActivity() {
             else -> "Not Supported"
         }
         gpuBody.addView(makeRow("Vulkan", vulkanLevel))
+        gpuSec.setSummary(data.gpuRenderer.takeIf { it != "Unknown" })
         container.addView(makeDivider())
 
         // RAM
@@ -607,6 +610,7 @@ class MainActivity : AppCompatActivity() {
         ramBody.addView(makeRow("Used RAM", "${usedRamMb} MB (${ramUsedPct}%)"))
         ramBody.addView(makeRow("Available RAM", "${availRamMb} MB"))
         ramBody.addView(makeRow("Low Memory State", if (memInfo.lowMemory) "⚠️ Yes" else "✅ No"))
+        ramSec.setSummary("${totalRamMb / 1024} GB total")
         container.addView(makeDivider())
 
         // STORAGE
@@ -620,6 +624,7 @@ class MainActivity : AppCompatActivity() {
         storageBody.addView(makeRow("Total Internal", "${totalStorageGb} GB"))
         storageBody.addView(makeRow("Used", "${usedStorageGb} GB (${storagePct}%)"))
         storageBody.addView(makeRow("Free", "${freeStorageGb} GB"))
+        storageSec.setSummary("${totalStorageGb} GB total, ${storagePct}% used")
         container.addView(makeDivider())
 
         // DISPLAY
@@ -638,12 +643,14 @@ class MainActivity : AppCompatActivity() {
         displayBody.addView(makeRow("Density", "${density}x — ${dpi} DPI"))
         displayBody.addView(makeRow("Refresh Rate", refreshRate))
         displayBody.addView(makeRow("Supported Rates", supportedRates))
+        displaySec.setSummary("${widthPx} x ${heightPx} px, $refreshRate")
         container.addView(makeDivider())
 
         // CAMERAS — fully expanded
         val camerasSec = beginSection(container, "cameras", "📷 Cameras"); val camerasBody = camerasSec.body
         shareText.append("\n── CAMERAS ──\n")
         buildCameraSection(camerasBody, data.cameras, data.cameraError)
+        camerasSec.setSummary(if (data.cameraError) null else "${data.cameras.size} camera IDs, ${lensEntryIds(data.cameras).size} lens entries")
         container.addView(makeDivider())
 
         // NETWORK
@@ -685,6 +692,11 @@ class MainActivity : AppCompatActivity() {
         networkBody.addView(makeRow("NFC", if (pm.hasSystemFeature("android.hardware.nfc")) "✅ Yes" else "❌ No"))
         networkBody.addView(makeRow("WiFi Direct", if (pm.hasSystemFeature("android.hardware.wifi.direct")) "✅ Yes" else "❌ No"))
         networkBody.addView(makeRow("USB Host", if (pm.hasSystemFeature("android.hardware.usb.host")) "✅ Yes" else "❌ No"))
+        networkSec.setSummary(when {
+            hasWifi -> "WiFi connected"
+            hasCellular -> "Cellular connected"
+            else -> "Not connected"
+        })
         container.addView(makeDivider())
 
         // AUDIO
@@ -702,6 +714,7 @@ class MainActivity : AppCompatActivity() {
         val codecsSec = beginSection(container, "codecs", "🎬 Video & Audio Codecs"); val codecsBody = codecsSec.body
         shareText.append("\n── CODECS ──\n")
         buildCodecSection(codecsBody, data.videoCodecs, data.audioCodecs, data.codecError)
+        codecsSec.setSummary(if (data.codecError) null else "${data.videoCodecs.size} video, ${data.audioCodecs.size} audio")
         container.addView(makeDivider())
 
         // SENSORS
@@ -714,6 +727,7 @@ class MainActivity : AppCompatActivity() {
             val shareName = displayName.replace(Regex("""\s{2}\[.*?]"""), "").trim()
             sensorsBody.addView(makeRow("✓", displayName, shareValue = shareName))
         }
+        sensorsSec.setSummary("${allSensors.size} detected")
         container.addView(makeDivider())
 
         // HARDWARE FEATURES
@@ -733,6 +747,7 @@ class MainActivity : AppCompatActivity() {
         val diagSec = beginSection(container, "diagnostics", "🩺 Phone Diagnostics"); val diagBody = diagSec.body
         diagShareText.append("🩺 PhoneCheck Diagnostics\n${Build.BRAND} ${Build.MODEL} — Android ${Build.VERSION.RELEASE}\n\n")
         buildDiagnosticsSection(diagBody, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
+        diagSec.setSummary(if (diagCount > 0) (if (diagAttention == 0) "$diagCount checks, all look good" else "$diagCount checks, $diagAttention need attention") else null)
         container.addView(makeDivider())
 
         // SEEKSHOT CALLOUT (hidden until SeekShot is ready to be advertised; set showSeekShotCallout to true to bring it back)
@@ -777,16 +792,24 @@ class MainActivity : AppCompatActivity() {
     // EXPANDED CAMERA SECTION DISPLAY
     // ─────────────────────────────────────────────────────────────────────
 
-    private fun buildCameraSection(container: LinearLayout, cameras: List<CameraData>, cameraError: Boolean) {
-        if (cameraError) { container.addView(makeRow("Cameras", "Error reading camera info")); return }
-        // De-duplicated real lenses: physical IDs of logical cameras, plus cameras that are not logical
-        // and not already listed as a physical ID of another camera
+    // De-duplicated real lenses: physical IDs of logical cameras, plus cameras that are not logical
+    // and not already listed as a physical ID of another camera
+    private fun lensEntryIds(cameras: List<CameraData>): Set<String> {
         val allPhysicalIds = cameras.flatMap { it.physicalIds }.toSet()
         val lensIds = linkedSetOf<String>()
         for (cam in cameras) {
             if (cam.isLogical && cam.physicalIds.isNotEmpty()) lensIds.addAll(cam.physicalIds)
             else if (cam.id !in allPhysicalIds) lensIds.add(cam.id)
         }
+        return lensIds
+    }
+
+    private fun buildCameraSection(container: LinearLayout, cameras: List<CameraData>, cameraError: Boolean) {
+        if (cameraError) { container.addView(makeRow("Cameras", "Error reading camera info")); return }
+        // De-duplicated real lenses: physical IDs of logical cameras, plus cameras that are not logical
+        // and not already listed as a physical ID of another camera
+        val allPhysicalIds = cameras.flatMap { it.physicalIds }.toSet()
+        val lensIds = lensEntryIds(cameras)
         container.addView(makeRow("Camera IDs reported by the phone", "${cameras.size}"))
         container.addView(makeRow("Lens entries reported", "${lensIds.size}"))
         val noteText = "This is what the phone reports. Phones can hide real lenses and list extra entries, so it may differ from the real number."
@@ -948,6 +971,7 @@ class MainActivity : AppCompatActivity() {
         val configuredMah = if (savedMah == null) BatteryDiagnostics.configuredMah(this) else null
         val ratedMah = savedMah ?: configuredMah
         val r = BatteryDiagnostics.analyze(this, batteryIntent, ratedMah)
+        batterySec.setSummary(if (batteryPct >= 0) "${r.verdictLabel}, ${batteryPct}%" else r.verdictLabel)
         val h = r.history
         val isPlugged = r.plugLabel != "Not plugged in"
 
@@ -1162,7 +1186,13 @@ class MainActivity : AppCompatActivity() {
         buildUI(data)
     }
 
+    // Counts of the diagnostics shown, for the collapsed summary line
+    private var diagCount = 0
+    private var diagAttention = 0
+
     private fun addDiag(container: LinearLayout, icon: String, label: String, advice: String) {
+        diagCount++
+        if (icon != "✅") diagAttention++
         diagShareText.append("$icon $label: $advice\n")
         container.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(0, 8, 0, 8)
