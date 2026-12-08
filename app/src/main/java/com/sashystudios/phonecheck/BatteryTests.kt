@@ -82,6 +82,14 @@ object BatteryTests {
         }
     }
 
+    /** Counter Check line for a test where the charge counter stepped too few times to compare. */
+    internal fun tooFewStepsLine(startLevel: Int): String =
+        if (startLevel > 80) {
+            "Counter Check: the charge counter stepped too few times to compare. Charging slows down above about 80%, so run the test again with the battery below 70% for a result."
+        } else {
+            "Counter Check: too little charge came in during the test to compare. Run the test again on a stronger charger or for a few more minutes."
+        }
+
     fun hasReport(context: Context, key: String): Boolean = BatteryHistory.loadReport(context, key) != null
 
     /** Reopens the full result of the last saved test. */
@@ -501,7 +509,7 @@ object BatteryTests {
         private fun counterCheck(): CounterCheck {
             val stretch = counterStretch()
             if (stretch.changes < 2) {
-                return CounterCheck("INCONCLUSIVE", 0.0, 0.0, 0.0, "Counter Check: the charge counter stepped too few times to compare. Charging slows down above about 80%, so run the test again with the battery below 70% for a result.")
+                return CounterCheck("INCONCLUSIVE", 0.0, 0.0, 0.0, tooFewStepsLine(samples.firstOrNull()?.level ?: -1))
             }
             val integrated = stretch.integratedMah
             val counterDelta = stretch.counterDeltaMah
