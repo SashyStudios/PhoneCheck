@@ -535,6 +535,8 @@ class MainActivity : AppCompatActivity() {
     private fun buildUI(data: GatheredData) {
         lastData = data
         shareText.clear(); diagShareText.clear()
+        sectionState = SectionState.load(this)
+        sectionHandles.clear()
         val scrollView = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#1A1A1A")) }
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 48) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -565,22 +567,22 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeDivider())
 
         // PROCESSOR
-        container.addView(makeSectionHeader("⚡ Processor"))
+        val procSec = beginSection(container, "processor", "⚡ Processor"); val procBody = procSec.body
         shareText.append("\n── PROCESSOR ──\n")
-        container.addView(makeRow("Chipset", Build.HARDWARE))
-        container.addView(makeRow("Board", Build.BOARD))
-        container.addView(makeRow("CPU Cores", Runtime.getRuntime().availableProcessors().toString()))
-        container.addView(makeRow("Primary ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"))
-        container.addView(makeRow("All ABIs", Build.SUPPORTED_ABIS.joinToString(", ")))
-        container.addView(makeRow("Max CPU Frequency", data.cpuFreq))
+        procBody.addView(makeRow("Chipset", Build.HARDWARE))
+        procBody.addView(makeRow("Board", Build.BOARD))
+        procBody.addView(makeRow("CPU Cores", Runtime.getRuntime().availableProcessors().toString()))
+        procBody.addView(makeRow("Primary ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"))
+        procBody.addView(makeRow("All ABIs", Build.SUPPORTED_ABIS.joinToString(", ")))
+        procBody.addView(makeRow("Max CPU Frequency", data.cpuFreq))
         container.addView(makeDivider())
 
         // GPU
-        container.addView(makeSectionHeader("🎮 GPU & Graphics"))
+        val gpuSec = beginSection(container, "gpu", "🎮 GPU & Graphics"); val gpuBody = gpuSec.body
         shareText.append("\n── GPU & GRAPHICS ──\n")
-        container.addView(makeRow("GPU Vendor", data.gpuVendor))
-        container.addView(makeRow("GPU Renderer", data.gpuRenderer))
-        container.addView(makeRow("OpenGL ES Version", data.openGlVersion))
+        gpuBody.addView(makeRow("GPU Vendor", data.gpuVendor))
+        gpuBody.addView(makeRow("GPU Renderer", data.gpuRenderer))
+        gpuBody.addView(makeRow("OpenGL ES Version", data.openGlVersion))
         val pm = packageManager
         val vulkanLevel = when {
             pm.hasSystemFeature("android.hardware.vulkan.level", 1) -> "Vulkan 1.1+"
@@ -588,7 +590,7 @@ class MainActivity : AppCompatActivity() {
             pm.hasSystemFeature("android.hardware.vulkan.level") -> "Vulkan Supported"
             else -> "Not Supported"
         }
-        container.addView(makeRow("Vulkan", vulkanLevel))
+        gpuBody.addView(makeRow("Vulkan", vulkanLevel))
         container.addView(makeDivider())
 
         // RAM
@@ -599,12 +601,12 @@ class MainActivity : AppCompatActivity() {
         val availRamMb = memInfo.availMem / (1024 * 1024)
         val usedRamMb = totalRamMb - availRamMb
         val ramUsedPct = (usedRamMb * 100 / totalRamMb).toInt()
-        container.addView(makeSectionHeader("🧠 Memory (RAM)"))
+        val ramSec = beginSection(container, "ram", "🧠 Memory (RAM)"); val ramBody = ramSec.body
         shareText.append("\n── RAM ──\n")
-        container.addView(makeRow("Total RAM", "${totalRamMb} MB (${totalRamMb / 1024} GB)"))
-        container.addView(makeRow("Used RAM", "${usedRamMb} MB (${ramUsedPct}%)"))
-        container.addView(makeRow("Available RAM", "${availRamMb} MB"))
-        container.addView(makeRow("Low Memory State", if (memInfo.lowMemory) "⚠️ Yes" else "✅ No"))
+        ramBody.addView(makeRow("Total RAM", "${totalRamMb} MB (${totalRamMb / 1024} GB)"))
+        ramBody.addView(makeRow("Used RAM", "${usedRamMb} MB (${ramUsedPct}%)"))
+        ramBody.addView(makeRow("Available RAM", "${availRamMb} MB"))
+        ramBody.addView(makeRow("Low Memory State", if (memInfo.lowMemory) "⚠️ Yes" else "✅ No"))
         container.addView(makeDivider())
 
         // STORAGE
@@ -613,11 +615,11 @@ class MainActivity : AppCompatActivity() {
         val freeStorageGb = internalStats.freeBytes / (1024 * 1024 * 1024)
         val usedStorageGb = totalStorageGb - freeStorageGb
         val storagePct = if (internalStats.totalBytes > 0L) ((internalStats.totalBytes - internalStats.freeBytes) * 100L / internalStats.totalBytes).toInt() else 0
-        container.addView(makeSectionHeader("💾 Storage"))
+        val storageSec = beginSection(container, "storage", "💾 Storage"); val storageBody = storageSec.body
         shareText.append("\n── STORAGE ──\n")
-        container.addView(makeRow("Total Internal", "${totalStorageGb} GB"))
-        container.addView(makeRow("Used", "${usedStorageGb} GB (${storagePct}%)"))
-        container.addView(makeRow("Free", "${freeStorageGb} GB"))
+        storageBody.addView(makeRow("Total Internal", "${totalStorageGb} GB"))
+        storageBody.addView(makeRow("Used", "${usedStorageGb} GB (${storagePct}%)"))
+        storageBody.addView(makeRow("Free", "${freeStorageGb} GB"))
         container.addView(makeDivider())
 
         // DISPLAY
@@ -630,18 +632,18 @@ class MainActivity : AppCompatActivity() {
         val supportedRates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             display?.supportedModes?.map { it.refreshRate.toInt() }?.distinct()?.sorted()?.joinToString(", ") { "${it}Hz" } ?: "Unknown"
         else "Unknown"
-        container.addView(makeSectionHeader("🖥️ Display"))
+        val displaySec = beginSection(container, "display", "🖥️ Display"); val displayBody = displaySec.body
         shareText.append("\n── DISPLAY ──\n")
-        container.addView(makeRow("Resolution", "${widthPx} x ${heightPx} px"))
-        container.addView(makeRow("Density", "${density}x — ${dpi} DPI"))
-        container.addView(makeRow("Refresh Rate", refreshRate))
-        container.addView(makeRow("Supported Rates", supportedRates))
+        displayBody.addView(makeRow("Resolution", "${widthPx} x ${heightPx} px"))
+        displayBody.addView(makeRow("Density", "${density}x — ${dpi} DPI"))
+        displayBody.addView(makeRow("Refresh Rate", refreshRate))
+        displayBody.addView(makeRow("Supported Rates", supportedRates))
         container.addView(makeDivider())
 
         // CAMERAS — fully expanded
-        container.addView(makeSectionHeader("📷 Cameras"))
+        val camerasSec = beginSection(container, "cameras", "📷 Cameras"); val camerasBody = camerasSec.body
         shareText.append("\n── CAMERAS ──\n")
-        buildCameraSection(container, data.cameras, data.cameraError)
+        buildCameraSection(camerasBody, data.cameras, data.cameraError)
         container.addView(makeDivider())
 
         // NETWORK
@@ -669,68 +671,68 @@ class MainActivity : AppCompatActivity() {
             pm.hasSystemFeature("android.hardware.bluetooth_le") -> "Bluetooth LE"
             pm.hasSystemFeature("android.hardware.bluetooth") -> "Bluetooth Classic"; else -> "Not Supported"
         }
-        container.addView(makeSectionHeader("📡 Network & Connectivity"))
+        val networkSec = beginSection(container, "network", "📡 Network & Connectivity"); val networkBody = networkSec.body
         shareText.append("\n── NETWORK ──\n")
-        container.addView(makeRow("WiFi", if (hasWifi) "✅ Connected" else "❌ Not Connected"))
+        networkBody.addView(makeRow("WiFi", if (hasWifi) "✅ Connected" else "❌ Not Connected"))
         if (wifiSignal != null) {
-            container.addView(makeRow("WiFi Standard", wifiStandard))
-            container.addView(makeRow("WiFi Signal", "$wifiSignal / 5 bars"))
+            networkBody.addView(makeRow("WiFi Standard", wifiStandard))
+            networkBody.addView(makeRow("WiFi Signal", "$wifiSignal / 5 bars"))
         }
-        container.addView(makeRow("Down Speed", downSpeed))
-        container.addView(makeRow("Up Speed", upSpeed))
-        container.addView(makeRow("Cellular", if (hasCellular) "✅ Connected" else "❌ Not Connected"))
-        container.addView(makeRow("Bluetooth", btVersion))
-        container.addView(makeRow("NFC", if (pm.hasSystemFeature("android.hardware.nfc")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("WiFi Direct", if (pm.hasSystemFeature("android.hardware.wifi.direct")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("USB Host", if (pm.hasSystemFeature("android.hardware.usb.host")) "✅ Yes" else "❌ No"))
+        networkBody.addView(makeRow("Down Speed", downSpeed))
+        networkBody.addView(makeRow("Up Speed", upSpeed))
+        networkBody.addView(makeRow("Cellular", if (hasCellular) "✅ Connected" else "❌ Not Connected"))
+        networkBody.addView(makeRow("Bluetooth", btVersion))
+        networkBody.addView(makeRow("NFC", if (pm.hasSystemFeature("android.hardware.nfc")) "✅ Yes" else "❌ No"))
+        networkBody.addView(makeRow("WiFi Direct", if (pm.hasSystemFeature("android.hardware.wifi.direct")) "✅ Yes" else "❌ No"))
+        networkBody.addView(makeRow("USB Host", if (pm.hasSystemFeature("android.hardware.usb.host")) "✅ Yes" else "❌ No"))
         container.addView(makeDivider())
 
         // AUDIO
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        container.addView(makeSectionHeader("🔊 Audio"))
+        val audioSec = beginSection(container, "audio", "🔊 Audio"); val audioBody = audioSec.body
         shareText.append("\n── AUDIO ──\n")
-        container.addView(makeRow("Max Volume Steps", audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toString()))
-        container.addView(makeRow("Wired Headphones", if (audioManager.isWiredHeadsetOn) "✅ Connected" else "❌ Not Connected"))
-        container.addView(makeRow("Bluetooth Audio", if (audioManager.isBluetoothA2dpOn) "✅ Connected" else "❌ Not Connected"))
-        container.addView(makeRow("Low Latency Audio", if (pm.hasSystemFeature("android.hardware.audio.low_latency")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Pro Audio", if (pm.hasSystemFeature("android.hardware.audio.pro")) "✅ Yes" else "❌ No"))
+        audioBody.addView(makeRow("Max Volume Steps", audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toString()))
+        audioBody.addView(makeRow("Wired Headphones", if (audioManager.isWiredHeadsetOn) "✅ Connected" else "❌ Not Connected"))
+        audioBody.addView(makeRow("Bluetooth Audio", if (audioManager.isBluetoothA2dpOn) "✅ Connected" else "❌ Not Connected"))
+        audioBody.addView(makeRow("Low Latency Audio", if (pm.hasSystemFeature("android.hardware.audio.low_latency")) "✅ Yes" else "❌ No"))
+        audioBody.addView(makeRow("Pro Audio", if (pm.hasSystemFeature("android.hardware.audio.pro")) "✅ Yes" else "❌ No"))
         container.addView(makeDivider())
 
         // CODECS
-        container.addView(makeSectionHeader("🎬 Video & Audio Codecs"))
+        val codecsSec = beginSection(container, "codecs", "🎬 Video & Audio Codecs"); val codecsBody = codecsSec.body
         shareText.append("\n── CODECS ──\n")
-        buildCodecSection(container, data.videoCodecs, data.audioCodecs, data.codecError)
+        buildCodecSection(codecsBody, data.videoCodecs, data.audioCodecs, data.codecError)
         container.addView(makeDivider())
 
         // SENSORS
         val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val allSensors = sensorManager.getSensorList(Sensor.TYPE_ALL)
-        container.addView(makeSectionHeader("🔬 Sensors (${allSensors.size} detected)"))
+        val sensorsSec = beginSection(container, "sensors", "🔬 Sensors (${allSensors.size} detected)"); val sensorsBody = sensorsSec.body
         shareText.append("\n── SENSORS (${allSensors.size} detected) ──\n")
         allSensors.sortedBy { getFriendlySensorName(it) }.forEach { sensor ->
             val displayName = getFriendlySensorName(sensor)
             val shareName = displayName.replace(Regex("""\s{2}\[.*?]"""), "").trim()
-            container.addView(makeRow("✓", displayName, shareValue = shareName))
+            sensorsBody.addView(makeRow("✓", displayName, shareValue = shareName))
         }
         container.addView(makeDivider())
 
         // HARDWARE FEATURES
-        container.addView(makeSectionHeader("🛠️ Hardware Features"))
+        val hardwareSec = beginSection(container, "hardware", "🛠️ Hardware Features"); val hardwareBody = hardwareSec.body
         shareText.append("\n── HARDWARE FEATURES ──\n")
-        container.addView(makeRow("Fingerprint", if (pm.hasSystemFeature("android.hardware.fingerprint")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Face Unlock", if (pm.hasSystemFeature("android.hardware.biometrics.face")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("GPS", if (pm.hasSystemFeature("android.hardware.location.gps")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Gyroscope", if (pm.hasSystemFeature("android.hardware.sensor.gyroscope")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Barometer", if (pm.hasSystemFeature("android.hardware.sensor.barometer")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Step Counter", if (pm.hasSystemFeature("android.hardware.sensor.stepcounter")) "✅ Yes" else "❌ No"))
-        container.addView(makeRow("Vulkan", vulkanLevel))
-        container.addView(makeRow("OpenGL ES", data.openGlVersion))
+        hardwareBody.addView(makeRow("Fingerprint", if (pm.hasSystemFeature("android.hardware.fingerprint")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("Face Unlock", if (pm.hasSystemFeature("android.hardware.biometrics.face")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("GPS", if (pm.hasSystemFeature("android.hardware.location.gps")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("Gyroscope", if (pm.hasSystemFeature("android.hardware.sensor.gyroscope")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("Barometer", if (pm.hasSystemFeature("android.hardware.sensor.barometer")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("Step Counter", if (pm.hasSystemFeature("android.hardware.sensor.stepcounter")) "✅ Yes" else "❌ No"))
+        hardwareBody.addView(makeRow("Vulkan", vulkanLevel))
+        hardwareBody.addView(makeRow("OpenGL ES", data.openGlVersion))
         container.addView(makeDivider())
 
         // DIAGNOSTICS
-        container.addView(makeSectionHeader("🩺 Phone Diagnostics"))
+        val diagSec = beginSection(container, "diagnostics", "🩺 Phone Diagnostics"); val diagBody = diagSec.body
         diagShareText.append("🩺 PhoneCheck Diagnostics\n${Build.BRAND} ${Build.MODEL} — Android ${Build.VERSION.RELEASE}\n\n")
-        buildDiagnosticsSection(container, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
+        buildDiagnosticsSection(diagBody, memInfo, internalStats, batteryIntent, networkCaps, wifiSignal, batteryPct, batteryLevel, batteryScale)
         container.addView(makeDivider())
 
         // SEEKSHOT CALLOUT (hidden until SeekShot is ready to be advertised; set showSeekShotCallout to true to bring it back)
@@ -919,7 +921,9 @@ class MainActivity : AppCompatActivity() {
     // BATTERY SECTION (uses BatteryDiagnostics.kt)
     // ─────────────────────────────────────────────────────────────────────
 
-    private fun buildBatterySection(container: LinearLayout, batteryIntent: Intent?, batteryPct: Int) {
+    private fun buildBatterySection(outer: LinearLayout, batteryIntent: Intent?, batteryPct: Int) {
+        val batterySec = beginSection(outer, SectionState.BATTERY, "🔋 Battery")
+        val container = batterySec.body
         val batteryStatus = when (batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
             BatteryManager.BATTERY_STATUS_CHARGING -> "⚡ Charging"
             BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
@@ -947,7 +951,6 @@ class MainActivity : AppCompatActivity() {
         val h = r.history
         val isPlugged = r.plugLabel != "Not plugged in"
 
-        container.addView(makeSectionHeader("🔋 Battery"))
         shareText.append("\n── BATTERY ──\n")
         // Time of this build, shown on screen only (not added to the share text)
         container.addView(TextView(this).apply {
@@ -1265,6 +1268,107 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ─────────────────────────────────────────────────────────────────────
+    // COLLAPSIBLE SECTIONS
+    // ─────────────────────────────────────────────────────────────────────
+
+    private fun dpPx(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * One collapsible section: a tappable header row (name, one-line summary while closed, chevron) and a body.
+     * The body always stays in the view hierarchy and is only hidden, so every row is built and shared the same way
+     * whether the section is open or closed.
+     */
+    private inner class SectionHandle(val id: String, val header: LinearLayout, val body: LinearLayout,
+                                      private val chevron: TextView, private val summaryView: TextView) {
+        private var summary = FALLBACK_SUMMARY
+        private val title: CharSequence = (header.getChildAt(0) as LinearLayout).getChildAt(0).let { (it as TextView).text }
+
+        val isOpen: Boolean get() = body.visibility == android.view.View.VISIBLE
+
+        fun setSummary(text: String?) {
+            summary = if (text.isNullOrBlank()) FALLBACK_SUMMARY else text
+            refresh()
+        }
+
+        /** Shows or hides the body. Does not save and does not scroll. */
+        fun apply(open: Boolean, animate: Boolean) {
+            body.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+            val target = if (open) 90f else 0f
+            if (animate) chevron.animate().rotation(target).setDuration(150L).start() else chevron.rotation = target
+            refresh()
+        }
+
+        fun toggleAndSave() {
+            apply(!isOpen, true)
+            sectionState.setOpen(id, isOpen)
+            sectionState.save(this@MainActivity)
+        }
+
+        private fun refresh() {
+            summaryView.text = summary
+            summaryView.visibility = if (isOpen) android.view.View.GONE else android.view.View.VISIBLE
+            ViewCompat.setStateDescription(header, if (isOpen) "Expanded" else "Collapsed")
+            header.contentDescription = if (isOpen) title else "$title. $summary"
+        }
+    }
+
+    private val sectionHandles = mutableListOf<SectionHandle>()
+    private var sectionState = SectionState.defaults()
+
+    private fun beginSection(outer: LinearLayout, id: String, title: String): SectionHandle {
+        // The existing header builds the section's share text and share button, so it is reused as is
+        val header = makeSectionHeader(title)
+        val titleView = header.getChildAt(0) as TextView
+        header.removeViewAt(0)
+        titleView.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val summaryView = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.parseColor("#888888")); setPadding(0, 2, 0, 0)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val titleColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(titleView); addView(summaryView)
+        }
+        val chevron = TextView(this).apply {
+            text = "›"; textSize = 24f; setTextColor(Color.parseColor("#00FF88")); setPadding(dpPx(12), 0, dpPx(4), 0)
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        header.addView(titleColumn, 0)
+        header.addView(chevron)
+        header.minimumHeight = dpPx(48)
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val handle = SectionHandle(id, header, body, chevron, summaryView)
+        header.isClickable = true
+        header.isFocusable = true
+        header.setOnClickListener { handle.toggleAndSave() }
+        ViewCompat.setAccessibilityDelegate(header, object : androidx.core.view.AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.addAction(
+                    if (handle.isOpen) androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE
+                    else androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND
+                )
+            }
+
+            override fun performAccessibilityAction(host: android.view.View, action: Int, args: Bundle?): Boolean {
+                if (action == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND ||
+                    action == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COLLAPSE) {
+                    handle.toggleAndSave()
+                    return true
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        })
+        handle.apply(sectionState.isOpen(id), false)
+        outer.addView(header)
+        outer.addView(body)
+        sectionHandles.add(handle)
+        return handle
+    }
+
     private fun makeSectionSubHeader(text: String) = TextView(this).apply {
         this.text = text; textSize = 13f; setTextColor(Color.parseColor("#00CC66"))
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); setPadding(0, 16, 0, 6)
@@ -1307,6 +1411,8 @@ class MainActivity : AppCompatActivity() {
         gravity = android.view.Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
+
+    private val FALLBACK_SUMMARY = "Tap to open"
 
     private val showSeekShotCallout = false
 
