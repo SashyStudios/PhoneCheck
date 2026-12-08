@@ -1443,12 +1443,24 @@ class MainActivity : AppCompatActivity() {
 
     // Small centered footer. Tapping it opens the Sashy Studios site (nothing happens if there is no browser).
     private fun makeFooter(text: String) = TextView(this).apply {
-        this.text = text; textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, dpPx(16), 0, dpPx(16))
+        // "PhoneCheck by " in Dim White, "Sashy Studios" in Electric Green and underlined as the tappable part
+        val styled = android.text.SpannableString(text)
+        val brand = "Sashy Studios"
+        val at = text.indexOf(brand)
+        if (at >= 0) {
+            styled.setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#00FF88")), at, at + brand.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(android.text.style.UnderlineSpan(), at, at + brand.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        this.text = styled; textSize = 13f; setTextColor(Color.parseColor("#888888")); setPadding(0, dpPx(16), 0, dpPx(16))
         gravity = android.view.Gravity.CENTER
         minHeight = dpPx(48)
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         isClickable = true
-        contentDescription = "$text. Opens sashystudios.com"
+        isFocusable = true
+        // Ripple on press, from the theme's standard selectable background
+        val tv = android.util.TypedValue()
+        if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) foreground = getDrawable(tv.resourceId)
+        contentDescription = "PhoneCheck by Sashy Studios, opens sashystudios.com"
         setOnClickListener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://sashystudios.com")))
