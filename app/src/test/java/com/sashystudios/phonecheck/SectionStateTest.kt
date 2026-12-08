@@ -70,3 +70,15 @@ class SectionStateTest {
         assertFalse(s.isOpen("device"))
     }
 }
+
+class SpokenNameTest {
+    @Test
+    fun emojiAreStrippedAndAmpersandIsSpoken() {
+        assertEquals("Battery", spokenName("🔋 Battery"))
+        assertEquals("GPU and Graphics", spokenName("🎮 GPU & Graphics"))
+        assertEquals("Display", spokenName("🖥️ Display"))
+        assertEquals("Hardware Features", spokenName("🛠️ Hardware Features"))
+        assertEquals("Sensors (12 detected)", spokenName("🔬 Sensors (12 detected)"))
+        assertEquals("Network and Connectivity", spokenName("📡 Network & Connectivity"))
+    }
+}

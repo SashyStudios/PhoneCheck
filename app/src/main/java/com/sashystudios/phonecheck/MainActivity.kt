@@ -1340,7 +1340,7 @@ class MainActivity : AppCompatActivity() {
     private inner class SectionHandle(val id: String, val header: LinearLayout, val body: LinearLayout,
                                       private val chevron: TextView, private val summaryView: TextView, private val shareButton: TextView) {
         private var summary = FALLBACK_SUMMARY
-        private val title: CharSequence = (header.getChildAt(0) as LinearLayout).getChildAt(0).let { (it as TextView).text }
+        private val title: CharSequence = spokenName((header.getChildAt(0) as LinearLayout).getChildAt(0).let { (it as TextView).text.toString() })
 
         val isOpen: Boolean get() = body.visibility == android.view.View.VISIBLE
 
@@ -1400,7 +1400,7 @@ class MainActivity : AppCompatActivity() {
         val shareButton = header.getChildAt(1) as TextView
         shareButton.apply {
             minWidth = dpPx(48); minHeight = dpPx(48); gravity = android.view.Gravity.CENTER
-            contentDescription = "Share $title"
+            contentDescription = "Share ${spokenName(title)}"
         }
         header.addView(chevron)
         header.minimumHeight = dpPx(48)
@@ -1604,3 +1604,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+/** A section name as a screen reader should say it: no emoji, "&" read as "and". */
+internal fun spokenName(raw: String): String =
+    raw.replace("&", "and").replace(Regex("""[^\p{L}\p{N}\s()]"""), "").replace(Regex("""\s+"""), " ").trim()
