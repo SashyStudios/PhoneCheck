@@ -72,6 +72,21 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun eta_below80_estimatesTimeTo80() {
+        // 5000 mAh, 63% -> 80% is 850 mAh; at 1500 mA that is about 34 minutes
+        assertEquals(
+            "At this speed, charging from 63% to 80% would take about 34 minutes. The last 20% is slower.",
+            BatteryTests.etaDetail(63, 5000.0, 1500.0)
+        )
+    }
+
+    @Test
+    fun eta_atOrAbove80_dropsMinutes() {
+        assertEquals("Charging is slower in the last 20%.", BatteryTests.etaDetail(80, 5000.0, 1500.0))
+        assertEquals("Charging is slower in the last 20%.", BatteryTests.etaDetail(92, 5000.0, 1500.0))
+    }
+
+    @Test
     fun tooFewSteps_exactly80_isNotAbove80() {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }

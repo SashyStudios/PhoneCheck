@@ -88,6 +88,23 @@ object BatteryTests {
     @Volatile
     var sessionCharge: SessionCharge? = null
 
+    /**
+     * The "time to charge" detail. Below 80% it estimates the time to reach 80% at the measured speed,
+     * at or above 80% it gives no minutes. The "far slower" warning still keys off the full-charge time.
+     */
+    internal fun etaDetail(level: Int, capacityMah: Double, avgMa: Double): String {
+        val hoursToFull = capacityMah * (100 - level) / 100.0 / avgMa
+        val slowNote = if (hoursToFull > 24.0) " That is far slower than a healthy charger and cable, so suspect the cable, charger or port." else ""
+        if (level >= 80) return "Charging is slower in the last 20%.$slowNote"
+        val hoursTo80 = capacityMah * (80 - level) / 100.0 / avgMa
+        val eta = when {
+            hoursTo80 < 1.0 -> String.format(Locale.US, "about %d minutes", Math.round(hoursTo80 * 60.0))
+            hoursTo80 < 48.0 -> String.format(Locale.US, "about %.1f hours", hoursTo80)
+            else -> String.format(Locale.US, "about %.1f days", hoursTo80 / 24.0)
+        }
+        return "At this speed, charging from $level% to 80% would take $eta. The last 20% is slower.$slowNote"
+    }
+
     /** Counter Check line for a test where the charge counter stepped too few times to compare. */
     internal fun tooFewStepsLine(startLevel: Int): String =
         if (startLevel > 80) {
@@ -716,14 +733,7 @@ object BatteryTests {
             }
             val etaMah = BatteryDiagnostics.getRatedMah(activity) ?: BatteryDiagnostics.configuredMah(activity)
             if (everPlugged && avgMa != null && avgMa > 20.0 && etaMah != null && endLevel in 0..99) {
-                val hoursToFull = etaMah * (100 - endLevel) / 100.0 / avgMa
-                val eta = when {
-                    hoursToFull < 1.0 -> String.format(Locale.US, "about %d minutes", Math.round(hoursToFull * 60.0))
-                    hoursToFull < 48.0 -> String.format(Locale.US, "about %.1f hours", hoursToFull)
-                    else -> String.format(Locale.US, "about %.1f days", hoursToFull / 24.0)
-                }
-                val slowNote = if (hoursToFull > 24.0) " That is far slower than a healthy charger and cable, so suspect the cable, charger or port." else " Real charging slows down near full, so the true time is a bit longer."
-                details.add("At this speed, charging from $endLevel% to 100% would take $eta.$slowNote")
+                details.add(etaDetail(endLevel, etaMah.toDouble(), avgMa))
             }
             // Speed relative to battery size, power source, screen note and best-seen comparison.
             if (everPlugged && avgMa != null && avgMa > 20.0 && etaMah != null && etaMah > 0.0) {
