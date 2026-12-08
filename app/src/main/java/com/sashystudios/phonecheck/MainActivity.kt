@@ -543,7 +543,7 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         container.addView(makeTitle("PhoneCheck"))
-        container.addView(makeSubtitle("by Sashy Studios — Full Hardware Report"))
+        container.addView(makeExpandCollapseRow())
         shareText.append("📱 PhoneCheck by Sashy Studios\nsashystudios.com\n\n")
         container.addView(makeDivider())
 
@@ -780,7 +780,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { shareDiag() }
         })
         container.addView(buttonRow)
-        container.addView(makeFooter("PhoneCheck by Sashy Studios\nsashystudios.com"))
+        container.addView(makeFooter("PhoneCheck by Sashy Studios"))
         scrollView.addView(container); setContentView(scrollView)
         applySystemBarInsets(scrollView)
         scrollRef = scrollView
@@ -1436,10 +1436,43 @@ class MainActivity : AppCompatActivity() {
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { setMargins(0, 16, 0, 8) }
     }
 
+    // Small centered footer. Tapping it opens the Sashy Studios site (nothing happens if there is no browser).
     private fun makeFooter(text: String) = TextView(this).apply {
-        this.text = text; textSize = 11f; setTextColor(Color.parseColor("#444444")); setPadding(0, 32, 0, 32)
+        this.text = text; textSize = 11f; setTextColor(Color.parseColor("#666666")); setPadding(0, dpPx(16), 0, dpPx(16))
         gravity = android.view.Gravity.CENTER
+        minHeight = dpPx(48)
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        isClickable = true
+        contentDescription = "$text. Opens sashystudios.com"
+        setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://sashystudios.com")))
+            } catch (e: Exception) {
+                // no browser installed
+            }
+        }
+    }
+
+    private fun setAllSections(open: Boolean) {
+        if (open) sectionState.expandAll() else sectionState.collapseAll()
+        sectionHandles.forEach { it.apply(open, true) }
+        sectionState.save(this)
+    }
+
+    // Two equal-width buttons right under the title. They only touch the collapsible sections, never Device.
+    private fun makeExpandCollapseRow(): LinearLayout {
+        fun button(label: String, open: Boolean, start: Int, end: Int) = Button(this).apply {
+            text = label; textSize = 12f; setTextColor(Color.parseColor("#00FF88")); setBackgroundColor(Color.parseColor("#333333"))
+            minHeight = dpPx(48)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(start, 0, end, 0) }
+            setOnClickListener { setAllSections(open) }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 8, 0, 8) }
+            addView(button("Expand all", true, 0, 4))
+            addView(button("Collapse all", false, 4, 0))
+        }
     }
 
     private val FALLBACK_SUMMARY = "Tap to open"
