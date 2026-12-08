@@ -560,7 +560,7 @@ object BatteryDiagnostics {
                 if (needsLowerStart) {
                     steps.add("Use the phone until the battery is below $COUNTER_CHECK_MAX_START_PCT%, then plug in a charger and run the Charging Test.")
                 } else {
-                    steps.add("Plug in a charger and run the Charging Test. It takes a few minutes and gives an accurate battery capacity.")
+                    steps.add(needsTestFirstStep(lastWiredTestWasWeakUsbPort(context)))
                 }
                 steps.add("Run the Stress Test too. A battery that is really worn sags hard under load.")
                 steps.add("If the phone lasts the day and does not shut off suddenly, the battery is more likely fine than worn.")
@@ -665,6 +665,22 @@ object BatteryDiagnostics {
         }
         return "The phone is losing charge (${fmtMa(liveMa)}) right now even though it is plugged in. $tail"
     }
+
+    /** True when the latest saved wired test was slow and the source it saw was a USB port. */
+    private fun lastWiredTestWasWeakUsbPort(context: Context): Boolean {
+        val rec = BatteryHistory.loadTest(context, "wired") ?: return false
+        if (rec.finding != BatteryTests.ChargeFinding.SLOW.name) return false
+        val details = BatteryHistory.loadReport(context, "wired")?.details ?: return false
+        return details.any { it.contains("Source seen: USB port") }
+    }
+
+    /** First next step when the verdict is Needs a test. A weak USB port cannot supply enough charge for the check. */
+    internal fun needsTestFirstStep(weakUsbPort: Boolean): String =
+        if (weakUsbPort) {
+            "Plug into a wall charger, then run the Charging Test again."
+        } else {
+            "Plug in a charger and run the Charging Test. It takes a few minutes and gives an accurate battery capacity."
+        }
 
     /** True once any Charging Test (wired or wireless) has been run and saved on this phone. */
     private fun chargingTestEverRan(context: Context): Boolean =

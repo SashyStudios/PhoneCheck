@@ -131,3 +131,18 @@ class BatteryWordingTest {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }
 }
+
+class NeedsTestStepTest {
+    @Test
+    fun weakUsbPort_saysWallCharger() {
+        assertEquals("Plug into a wall charger, then run the Charging Test again.", BatteryDiagnostics.needsTestFirstStep(true))
+    }
+
+    @Test
+    fun otherwise_keepsTheUsualStep() {
+        assertEquals(
+            "Plug in a charger and run the Charging Test. It takes a few minutes and gives an accurate battery capacity.",
+            BatteryDiagnostics.needsTestFirstStep(false)
+        )
+    }
+}
