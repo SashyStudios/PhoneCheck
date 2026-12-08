@@ -14,8 +14,8 @@ android {
         applicationId = "com.sashystudios.phonecheck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.5"
+        versionCode = 16
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
