@@ -1021,9 +1021,11 @@ class MainActivity : AppCompatActivity() {
             val canReopen = summary != null && BatteryTests.hasReport(this, key)
             val shown = if (canReopen) "$summary  (tap for details)" else (summary ?: "Not run yet")
             val testRow = makeRow(label, shown, true, summary ?: "Not run yet")
+            testRow.minimumHeight = dpPx(48); testRow.gravity = android.view.Gravity.CENTER_VERTICAL
             if (canReopen) {
                 (testRow.getChildAt(1) as TextView).setTextColor(Color.parseColor("#00AAFF"))
                 testRow.setOnClickListener { BatteryTests.showSavedReport(this, key) }
+                makeTappableRow(testRow, "view details")
             }
             container.addView(testRow)
             BatteryTests.reportShareLines(this, key)?.forEach { line ->
@@ -1069,8 +1071,10 @@ class MainActivity : AppCompatActivity() {
             else -> "Not set (tap to enter)"
         }
         val ratedRow = makeRow("Rated Capacity", ratedText)
+        ratedRow.minimumHeight = dpPx(48); ratedRow.gravity = android.view.Gravity.CENTER_VERTICAL
         (ratedRow.getChildAt(1) as TextView).setTextColor(Color.parseColor("#00AAFF"))
         ratedRow.setOnClickListener { showRatedCapacityDialog(savedMah) }
+        makeTappableRow(ratedRow, "change it")
         container.addView(ratedRow)
         container.addView(makeRow("Capacity vs Rated", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test to find out" else r.capacityPct?.let { (if (it >= 100) "At or above rated size" else "$it%") + if (r.capacityUnconfirmed) " (unconfirmed)" else if (r.capacityCorrected) " (corrected)" else "" } ?: "Needs rated capacity"))
         val historyText = if (h.estimate != null) {
@@ -1513,6 +1517,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Toast.makeText(this, "Settings could not be opened", Toast.LENGTH_SHORT).show()
+    }
+
+    // Spoken hint for a tappable data row: screen readers say "double tap to <what>"
+    private fun makeTappableRow(row: LinearLayout, what: String) {
+        row.isClickable = true
+        ViewCompat.replaceAccessibilityAction(
+            row, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, what, null
+        )
     }
 
     // A tappable "Open ..." row. Deliberately not built with makeRow, so it never reaches any share text.
