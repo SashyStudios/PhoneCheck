@@ -913,10 +913,10 @@ class MainActivity : AppCompatActivity() {
         when (batteryHealthRaw) {
             BatteryManager.BATTERY_HEALTH_GOOD -> addDiag(container, "✅", "Battery Health", "Good. No action needed.")
             BatteryManager.BATTERY_HEALTH_OVERHEAT -> addDiag(container, "❌", "Battery Health", "Overheating. Stop charging, cool down the device.")
-            BatteryManager.BATTERY_HEALTH_DEAD -> addDiag(container, "❌", "Battery Health", "Battery is dead. Replacement needed.")
+            BatteryManager.BATTERY_HEALTH_DEAD -> addDiag(container, "❌", "Battery Health", "Android reports the battery health as dead. If the phone works normally, this may be a reporting error.")
             BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> addDiag(container, "❌", "Battery Health", "Over voltage detected. Use only the original charger.")
             BatteryManager.BATTERY_HEALTH_COLD -> addDiag(container, "⚠️", "Battery Health", "Battery too cold. Warm the phone up before charging.")
-            else -> addDiag(container, "⚠️", "Battery Health", "Unknown status. Consider a full charge cycle to recalibrate.")
+            else -> addDiag(container, "⚠️", "Battery Health", "Android reports an unknown battery status. This is usually a reporting quirk. Refresh and check again.")
         }
         when {
             batteryPct in 20..80 -> addDiag(container, "✅", "Charge Level Optimal", "${batteryPct}%. Ideal range.")
@@ -931,7 +931,7 @@ class MainActivity : AppCompatActivity() {
         // No memory figures (service missing): no memory diagnostics rather than a made-up 0%
         if (totalRamMb > 0L) container.addView(makeDiagHeader("🧠 Memory"))
         if (totalRamMb > 0L) when {
-            memInfo.lowMemory -> addDiag(container, "❌", "RAM Critical", "System is in low memory state. Close apps immediately.")
+            memInfo.lowMemory -> addDiag(container, "❌", "RAM Critical", "Android reports very low free memory right now. Close apps you are not using.")
             ramUsedPct > 90 -> addDiag(container, "⚠️", "RAM Very High", "${ramUsedPct}% used. Close background apps to improve performance.")
             ramUsedPct > 75 -> addDiag(container, "⚠️", "RAM High", "${ramUsedPct}% used. Consider closing unused apps.")
             else -> addDiag(container, "✅", "RAM Normal", "${ramUsedPct}% used. Memory usage is healthy.")

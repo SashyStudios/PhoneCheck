@@ -953,7 +953,7 @@ object BatteryTests {
             AlertDialog.Builder(activity)
                 .setTitle("Battery stress test")
                 .setMessage(
-                    "This pushes the CPU hard for 15 to 45 seconds and watches how far the battery voltage drops. " +
+                    "This pushes the CPU hard for about 20 to 50 seconds and watches how far the battery voltage drops. " +
                             "A very weak battery can make the phone shut off, so save your work first. Keep the phone unplugged."
                 )
                 .setPositiveButton("Start") { _, _ -> begin(pct, temp) }
