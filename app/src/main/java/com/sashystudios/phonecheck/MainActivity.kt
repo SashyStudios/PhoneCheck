@@ -1079,9 +1079,9 @@ class MainActivity : AppCompatActivity() {
             }))
         }
         val quiet = h.quietest
-        container.addView(makeRow("Idle Drain", if (quiet != null) {
+        container.addView(makeRow("Average drain since last launch", if (quiet != null) {
             "%.1f%% per hour (lost %d%% over %.1f h)".format(java.util.Locale.US, quiet.ratePerHour, quiet.dropPct, quiet.hours)
-        } else "Needs a few hours between launches"))
+        } else "Needs a few hours since the last launch"))
     }
 
     private fun makeBatteryButton(label: String, bg: String, onClick: () -> Unit, marginStart: Int, marginEnd: Int) = Button(this).apply {
