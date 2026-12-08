@@ -435,7 +435,7 @@ class MainActivity : AppCompatActivity() {
                             android.graphics.ImageFormat.DEPTH16 -> formatNames.add("DEPTH16")
                             android.graphics.ImageFormat.DEPTH_POINT_CLOUD -> formatNames.add("DEPTH_POINT_CLOUD")
                             0x26 -> if (Build.VERSION.SDK_INT >= 28) formatNames.add("HEIC")
-                            else -> formatNames.add("Format $format")
+                            else -> formatNames.add(imageFormatName(format) ?: "Format $format")
                         }
                     }
                     val supportedFormatsStr = if (formatNames.isEmpty()) "Unknown" else formatNames.joinToString(", ")
@@ -1615,3 +1615,17 @@ class MainActivity : AppCompatActivity() {
 /** A section name as a screen reader should say it: no emoji, "&" read as "and". */
 internal fun spokenName(raw: String): String =
     raw.replace("&", "and").replace(Regex("""[^\p{L}\p{N}\s()]"""), "").replace(Regex("""\s+"""), " ").trim()
+
+/**
+ * Names for image formats the camera lists that have no entry in the main list above. Values checked against
+ * android.graphics.ImageFormat (API 36): PRIVATE 34, YCBCR_P010 54, YV12 842094169, HEIC 1212500294, Y8 538982489.
+ * Written as numbers because some of the constants are newer than minSdk 26.
+ */
+internal fun imageFormatName(format: Int): String? = when (format) {
+    34 -> "PRIVATE"
+    54 -> "YCBCR_P010"
+    842094169 -> "YV12"
+    1212500294 -> "HEIC"
+    538982489 -> "Y8"
+    else -> null
+}

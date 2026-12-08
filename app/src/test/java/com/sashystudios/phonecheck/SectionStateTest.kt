@@ -82,3 +82,19 @@ class SpokenNameTest {
         assertEquals("Network and Connectivity", spokenName("📡 Network & Connectivity"))
     }
 }
+
+class ImageFormatNameTest {
+    @Test
+    fun knownValuesGetNames() {
+        assertEquals("PRIVATE", imageFormatName(34))
+        assertEquals("YCBCR_P010", imageFormatName(54))
+        assertEquals("YV12", imageFormatName(842094169))
+        assertEquals("HEIC", imageFormatName(1212500294))
+        assertEquals("Y8", imageFormatName(538982489))
+    }
+
+    @Test
+    fun unknownValueStaysUnnamed() {
+        assertEquals(null, imageFormatName(12345))
+    }
+}
