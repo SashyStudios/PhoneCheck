@@ -123,7 +123,8 @@ class BatteryWordingTest {
     fun accuracy_thinEvidence_dropsPercentage() {
         val text = BatteryDiagnostics.accuracyClaim(true, 29.5, 59.0)
         assertFalse(text.contains("roughly"))
-        assertTrue(text.contains("rough first estimate"))
+        assertEquals("It assumes the current reading is accurate. Run the Charging Test again to firm it up.", text)
+        assertFalse(text.contains("rough first estimate"))
     }
 
     @Test

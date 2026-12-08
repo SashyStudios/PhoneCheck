@@ -633,7 +633,7 @@ object BatteryDiagnostics {
     /** Closing sentence of the counter-scaling reason. */
     internal fun accuracyClaim(thin: Boolean, stepMah: Double, riseMah: Double): String {
         if (thin) {
-            return "It assumes the current reading is accurate. This is a rough first estimate because the counter moved only a little. Run the Charging Test again to firm it up."
+            return "It assumes the current reading is accurate. Run the Charging Test again to firm it up."
         }
         val n = accuracyPercent(stepMah, riseMah)
         return if (n != null) {
