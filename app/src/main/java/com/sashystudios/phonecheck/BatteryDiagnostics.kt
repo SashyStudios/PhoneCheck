@@ -307,7 +307,7 @@ object BatteryDiagnostics {
             counterScaleOff && ccRec != null -> String.format(Locale.US, "ℹ️ Counter moves %.0f%% as much as the current, so PhoneCheck corrects for it (%s)", ccRec.value * 100.0, poolBasis(poolTests, poolRiseMah))
             counterMatch && ccRec != null -> String.format(Locale.US, "✅ Matches the current flowing in (ratio %.2f, %s)", ccRec.value, poolBasis(poolTests, poolRiseMah))
             counterConsistent == true -> "✅ Charge and energy counters agree"
-            else -> "Not tested yet. Run a Charging Test while plugged in."
+            else -> counterCheckMissingLine(chargingTestEverRan(context))
         }
 
         // Wear trend against the first estimate ever made on this phone (works even if the scale is off)
@@ -604,6 +604,18 @@ object BatteryDiagnostics {
     // ─────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /** True once any Charging Test (wired or wireless) has been run and saved on this phone. */
+    private fun chargingTestEverRan(context: Context): Boolean =
+        BatteryHistory.loadTest(context, "wired") != null || BatteryHistory.loadTest(context, "wireless") != null
+
+    /** Counter Check line when there is no usable Counter Check result to show. */
+    internal fun counterCheckMissingLine(testEverRan: Boolean): String =
+        if (testEverRan) {
+            "Inconclusive. The last test did not move the counter enough to compare. Run another Charging Test."
+        } else {
+            "Not tested yet. Run a Charging Test while plugged in."
+        }
 
     fun readProp(bm: BatteryManager?, id: Int): Int? {
         if (bm == null) return null

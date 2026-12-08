@@ -24,6 +24,22 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun counterCheckLine_noTestEverRun_saysNotTestedYet() {
+        assertEquals(
+            "Not tested yet. Run a Charging Test while plugged in.",
+            BatteryDiagnostics.counterCheckMissingLine(false)
+        )
+    }
+
+    @Test
+    fun counterCheckLine_testRanButInconclusive_saysInconclusive() {
+        assertEquals(
+            "Inconclusive. The last test did not move the counter enough to compare. Run another Charging Test.",
+            BatteryDiagnostics.counterCheckMissingLine(true)
+        )
+    }
+
+    @Test
     fun tooFewSteps_exactly80_isNotAbove80() {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }
