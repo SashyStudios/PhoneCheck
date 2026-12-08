@@ -56,6 +56,22 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun verdictLabel_healthyWithThinCounterRise_isHealthySoFar() {
+        assertEquals("Healthy so far", BatteryDiagnostics.verdictLabel(BatteryDiagnostics.Verdict.HEALTHY, 80.0))
+    }
+
+    @Test
+    fun verdictLabel_healthyWithEnoughRiseOrNoPool_staysHealthy() {
+        assertEquals("Healthy", BatteryDiagnostics.verdictLabel(BatteryDiagnostics.Verdict.HEALTHY, 150.0))
+        assertEquals("Healthy", BatteryDiagnostics.verdictLabel(BatteryDiagnostics.Verdict.HEALTHY, null))
+    }
+
+    @Test
+    fun verdictLabel_otherVerdictsUnchanged() {
+        assertEquals("Worn", BatteryDiagnostics.verdictLabel(BatteryDiagnostics.Verdict.WORN, 10.0))
+    }
+
+    @Test
     fun tooFewSteps_exactly80_isNotAbove80() {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }

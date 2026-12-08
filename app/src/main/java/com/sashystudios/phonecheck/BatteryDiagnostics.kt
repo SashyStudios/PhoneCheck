@@ -99,6 +99,7 @@ object BatteryDiagnostics {
         val wearTrend: String?,
         val history: BatteryHistory.Summary,
         val verdict: Verdict,
+        val verdictLabel: String,
         val reasons: List<String>,
         val steps: List<String>
     )
@@ -596,6 +597,7 @@ object BatteryDiagnostics {
             wearTrend = wearTrend,
             history = hist,
             verdict = verdict,
+            verdictLabel = verdictLabel(verdict, if (ccPool != null) poolRiseMah else null),
             reasons = reasons,
             steps = steps
         )
@@ -604,6 +606,17 @@ object BatteryDiagnostics {
     // ─────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * The verdict as shown. Healthy resting on less counter rise than the pooled minimum reads "Healthy so far".
+     * poolRiseMah is null when no Counter Check tests are saved.
+     */
+    internal fun verdictLabel(verdict: Verdict, poolRiseMah: Double?): String =
+        if (verdict == Verdict.HEALTHY && poolRiseMah != null && poolRiseMah < COUNTER_POOL_MIN_RISE_MAH) {
+            "Healthy so far"
+        } else {
+            verdict.label
+        }
 
     /**
      * "Losing charge" reason. When a Charging Test from this session also saw the phone losing charge, it

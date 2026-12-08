@@ -956,7 +956,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         // Verdict first, with the reasons and next steps right under it
-        val verdictRow = makeRow("Verdict", "${r.verdict.icon} ${r.verdict.label}")
+        val verdictRow = makeRow("Verdict", "${r.verdict.icon} ${r.verdictLabel}")
         (verdictRow.getChildAt(1) as TextView).apply {
             setTextColor(Color.parseColor(r.verdict.colorHex)); textSize = 14f
             typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD)
