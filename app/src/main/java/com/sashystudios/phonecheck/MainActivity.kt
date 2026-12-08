@@ -642,7 +642,7 @@ class MainActivity : AppCompatActivity() {
         val displaySec = beginSection(container, "display", "🖥️ Display"); val displayBody = displaySec.body
         shareText.append("\n── DISPLAY ──\n")
         displayBody.addView(makeRow("Resolution", "${widthPx} x ${heightPx} px"))
-        displayBody.addView(makeRow("Density", "${density}x ${dpi} DPI"))
+        displayBody.addView(makeRow("Density", "${density}x (${dpi} DPI)"))
         displayBody.addView(makeRow("Refresh Rate", refreshRate))
         displayBody.addView(makeRow("Supported Rates", supportedRates))
         displaySec.setSummary("${widthPx} x ${heightPx} px, $refreshRate")
