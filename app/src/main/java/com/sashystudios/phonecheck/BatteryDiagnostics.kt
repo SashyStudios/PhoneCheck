@@ -83,6 +83,7 @@ object BatteryDiagnostics {
         val ratedMah: Int?,
         val capacityPct: Int?,
         val currentMa: Double?,
+        val currentSettling: Boolean,
         val watts: Double?,
         val hoursLeft: Double?,
         val heavyDrain: Boolean,
@@ -337,7 +338,10 @@ object BatteryDiagnostics {
         val rawChosen = if (rawAvg != null && rawAvg != 0) rawAvg else rawNow
         val signedMa: Double? = BatteryHistory.chargeMa(context, rawChosen)
         val signedNowMa: Double? = BatteryHistory.chargeMa(context, rawNow)
-        val currentMa: Double? = signedMa?.let { Math.abs(it) }?.takeIf { it > 0.0 }
+        // CURRENT_AVERAGE lags: just after unplugging it still holds the charging current while Status already says
+        // Discharging. A learned sign that says "flowing into the battery" cannot be right then, so call it unsettled.
+        val currentSettling = isCurrentSettling(isDischarging, BatteryHistory.signKnown(context), signedMa)
+        val currentMa: Double? = if (currentSettling) null else signedMa?.let { Math.abs(it) }?.takeIf { it > 0.0 }
         val watts: Double? = if (voltageV != null && currentMa != null) voltageV * currentMa / 1000.0 else null
 
         val hoursLeft = if (isDischarging && currentMa != null && chargeCounterMah != null && currentMa > 0.0)
@@ -589,6 +593,7 @@ object BatteryDiagnostics {
             ratedMah = ratedMah,
             capacityPct = if (useCorrected) correctedPct else capacityPct,
             currentMa = currentMa,
+            currentSettling = currentSettling,
             watts = watts,
             hoursLeft = hoursLeft,
             heavyDrain = heavyDrain,
@@ -673,6 +678,10 @@ object BatteryDiagnostics {
         val details = BatteryHistory.loadReport(context, "wired")?.details ?: return false
         return details.any { it.contains("Source seen: USB port") }
     }
+
+    /** Discharging, yet the (averaged) current says charge is flowing in: the reading is left over from before unplugging. */
+    internal fun isCurrentSettling(isDischarging: Boolean, signKnown: Boolean, signedMa: Double?): Boolean =
+        isDischarging && signKnown && signedMa != null && signedMa >= 50.0
 
     /** First next step when the verdict is Needs a test. A weak USB port cannot supply enough charge for the check. */
     internal fun needsTestFirstStep(weakUsbPort: Boolean): String =

@@ -151,3 +151,22 @@ class NeedsTestStepTest {
         )
     }
 }
+
+class CurrentSettlingTest {
+    @Test
+    fun dischargingWithChargingSignedAverage_isSettling() {
+        assertTrue(BatteryDiagnostics.isCurrentSettling(true, true, 5784.0))
+    }
+
+    @Test
+    fun dischargingWithNormalDrain_isNotSettling() {
+        assertFalse(BatteryDiagnostics.isCurrentSettling(true, true, -175.0))
+    }
+
+    @Test
+    fun notDischargingOrSignUnknown_isNotSettling() {
+        assertFalse(BatteryDiagnostics.isCurrentSettling(false, true, 5784.0))
+        assertFalse(BatteryDiagnostics.isCurrentSettling(true, false, 5784.0))
+        assertFalse(BatteryDiagnostics.isCurrentSettling(true, true, null))
+    }
+}

@@ -1117,11 +1117,12 @@ class MainActivity : AppCompatActivity() {
 
         // Drain and charging
         container.addView(makeSectionSubHeader("Drain and Charging"))
-        container.addView(makeRow(if (isPlugged) "Charge Current" else "Current Draw", r.currentMa?.let { BatteryDiagnostics.fmtMa(it) } ?: "Not reported"))
+        container.addView(makeRow(if (isPlugged) "Charge Current" else "Current Draw", if (r.currentSettling) "Settling, tap Refresh in a minute" else r.currentMa?.let { BatteryDiagnostics.fmtMa(it) } ?: "Not reported"))
         if (r.watts != null) container.addView(makeRow("Power", BatteryDiagnostics.fmtW(r.watts)))
         if (!isPlugged) {
-            container.addView(makeRow("Time Left at This Draw", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test for an accurate estimate" else r.hoursLeft?.let { "%.1f hours".format(java.util.Locale.US, it) } ?: "Not available"))
+            if (!r.currentSettling) container.addView(makeRow("Time Left at This Draw", if (r.capacityNeedsLowerStart) "Needs a Charging Test below ${BatteryDiagnostics.COUNTER_CHECK_MAX_START_PCT}%" else if (r.capacityNeedsTest) "Run a Charging Test for an accurate estimate" else r.hoursLeft?.let { "%.1f hours".format(java.util.Locale.US, it) } ?: "Not available"))
             container.addView(makeRow("Drain Check", when {
+                r.currentSettling -> "Settling"
                 r.currentMa == null -> "Not available"
                 r.heavyDrain -> "⚠️ High right now (screen on)"
                 else -> "✅ Normal"
