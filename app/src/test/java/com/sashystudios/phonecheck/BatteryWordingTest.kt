@@ -81,6 +81,16 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun eta_reportedCase_25point3W_4500mAh_63pct_isAbout8MinutesTo80() {
+        // 25.3 W at 4.2 V is about 6,024 mA. 4,500 mAh * 17% = 765 mAh; 765 / 6,024 = 0.127 h = 7.6 min.
+        val avgMa = 25.3 / 4.2 * 1000.0
+        assertEquals(
+            "At this speed, charging from 63% to 80% would take about 8 minutes. The last 20% is slower.",
+            BatteryTests.etaDetail(63, 4500.0, avgMa)
+        )
+    }
+
+    @Test
     fun eta_atOrAbove80_dropsMinutes() {
         assertEquals("Charging is slower in the last 20%.", BatteryTests.etaDetail(80, 5000.0, 1500.0))
         assertEquals("Charging is slower in the last 20%.", BatteryTests.etaDetail(92, 5000.0, 1500.0))
