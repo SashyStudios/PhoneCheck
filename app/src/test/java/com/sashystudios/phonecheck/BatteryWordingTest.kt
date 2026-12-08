@@ -97,6 +97,36 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun accuracy_roundsUpToNextFive_minimumFive() {
+        // 29.5 mAh steps: 59 mAh rise is 50% (exact), 300 mAh rise is 9.8% so 10
+        assertEquals(50, BatteryDiagnostics.accuracyPercent(29.5, 59.0))
+        assertEquals(10, BatteryDiagnostics.accuracyPercent(29.5, 300.0))
+        // very fine steps never go below 5
+        assertEquals(5, BatteryDiagnostics.accuracyPercent(0.001, 300.0))
+        // 3 mAh step on a 59 mAh rise is 5.08%, which rounds up to 10
+        assertEquals(10, BatteryDiagnostics.accuracyPercent(3.0, 59.0))
+    }
+
+    @Test
+    fun accuracy_unknownStep_givesNoPercentage() {
+        assertEquals(null, BatteryDiagnostics.accuracyPercent(0.0, 300.0))
+        val text = BatteryDiagnostics.accuracyClaim(false, 0.0, 300.0)
+        assertFalse(text.contains("roughly"))
+    }
+
+    @Test
+    fun accuracy_thinEvidence_dropsPercentage() {
+        val text = BatteryDiagnostics.accuracyClaim(true, 29.5, 59.0)
+        assertFalse(text.contains("roughly"))
+        assertTrue(text.contains("rough first estimate"))
+    }
+
+    @Test
+    fun accuracy_enoughEvidence_showsComputedPercentage() {
+        assertTrue(BatteryDiagnostics.accuracyClaim(false, 29.5, 300.0).contains("good to roughly 10%"))
+    }
+
+    @Test
     fun tooFewSteps_exactly80_isNotAbove80() {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }

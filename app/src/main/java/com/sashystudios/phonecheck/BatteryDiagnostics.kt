@@ -378,7 +378,7 @@ object BatteryDiagnostics {
             } else {
                 reasons.add("Measured from the charging current, this battery holds about ${fmtMah(correctedFullMah)} of ${fmtMah(ratedMah.toDouble())} rated, roughly $correctedPct%.")
             }
-            reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that and is based on %s. It assumes the current reading is accurate and is good to roughly 15%%, so run the Charging Test again to confirm.", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number", poolBasis(poolTests, poolRiseMah)))
+            reasons.add(String.format(Locale.US, "This phone's charge counter moves only about %.0f%% as much as the current flowing in, so the %s it reports is scaled down. The figure above corrects for that and is based on %s. %s", scaleRatio * 100.0, if (estimatedFullMah != null) fmtMah(estimatedFullMah) else "number", poolBasis(poolTests, poolRiseMah), accuracyClaim(thinEvidence, ccPool?.stepMah ?: 0.0, poolRiseMah)))
             if (thinEvidence) {
                 reasons.add(String.format(Locale.US, "That is still thin evidence (the counter has risen only %.0f mAh across these tests, and PhoneCheck wants at least %.0f mAh before judging wear from it).", poolRiseMah, COUNTER_POOL_MIN_RISE_MAH))
             }
@@ -614,6 +614,29 @@ object BatteryDiagnostics {
     // ─────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * How far off a corrected capacity could be, from the counter's step size: step / pooled rise, rounded up to
+     * the next 5%, never below 5%. Null when the step size is unknown.
+     */
+    internal fun accuracyPercent(stepMah: Double, riseMah: Double): Int? {
+        if (stepMah <= 0.0 || riseMah <= 0.0) return null
+        val raw = stepMah / riseMah * 100.0
+        return Math.max(5, (Math.ceil(raw / 5.0 - 1e-9) * 5.0).toInt())
+    }
+
+    /** Closing sentence of the counter-scaling reason. */
+    internal fun accuracyClaim(thin: Boolean, stepMah: Double, riseMah: Double): String {
+        if (thin) {
+            return "It assumes the current reading is accurate. This is a rough first estimate because the counter moved only a little. Run the Charging Test again to firm it up."
+        }
+        val n = accuracyPercent(stepMah, riseMah)
+        return if (n != null) {
+            "It assumes the current reading is accurate and is good to roughly $n%, so run the Charging Test again to confirm."
+        } else {
+            "It assumes the current reading is accurate, so run the Charging Test again to confirm."
+        }
+    }
 
     /**
      * The verdict as shown. Healthy resting on less counter rise than the pooled minimum reads "Healthy so far".

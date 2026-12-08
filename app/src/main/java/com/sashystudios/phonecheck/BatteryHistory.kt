@@ -301,10 +301,11 @@ object BatteryHistory {
     const val COUNTER_LOG_KEEP = 5
     private const val COUNTER_LOG_MIN_IN_MAH = 60.0   // same minimum a single test needs (legacy records are re-checked)
 
-    data class CounterTest(val t: Long, val inMah: Double, val riseMah: Double, val levelFrom: Int, val levelTo: Int)
+    /** stepMah is the smallest counter step seen during the test (0 when unknown, for example tests saved by older versions). */
+    data class CounterTest(val t: Long, val inMah: Double, val riseMah: Double, val levelFrom: Int, val levelTo: Int, val stepMah: Double = 0.0)
 
     /** All saved valid tests of one path, summed. ratio = counter rise / current in. */
-    data class CounterPool(val path: String, val tests: Int, val inMah: Double, val riseMah: Double, val lastT: Long) {
+    data class CounterPool(val path: String, val tests: Int, val inMah: Double, val riseMah: Double, val lastT: Long, val stepMah: Double = 0.0) {
         val ratio: Double get() = if (inMah > 0.0) riseMah / inMah else 0.0
     }
 
@@ -321,7 +322,7 @@ object BatteryHistory {
         val list = (0 until existing.length()).mapNotNull { existing.optJSONObject(it) }.toMutableList()
         list.add(
             JSONObject().put("t", test.t).put("in", test.inMah).put("rise", test.riseMah)
-                .put("l0", test.levelFrom).put("l1", test.levelTo)
+                .put("l0", test.levelFrom).put("l1", test.levelTo).put("step", test.stepMah)
         )
         val arr = JSONArray()
         list.takeLast(COUNTER_LOG_KEEP).forEach { arr.put(it) }
@@ -332,7 +333,7 @@ object BatteryHistory {
     fun loadCounterTests(context: Context, path: String): List<CounterTest> {
         val arr = loadCounterLog(context).optJSONArray(path) ?: return emptyList()
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
-            CounterTest(it.optLong("t"), it.optDouble("in", 0.0), it.optDouble("rise", 0.0), it.optInt("l0", -1), it.optInt("l1", -1))
+            CounterTest(it.optLong("t"), it.optDouble("in", 0.0), it.optDouble("rise", 0.0), it.optInt("l0", -1), it.optInt("l1", -1), it.optDouble("step", 0.0))
         }
     }
 
@@ -346,7 +347,9 @@ object BatteryHistory {
         for (path in listOf("wired", "wireless")) {
             val fresh = loadCounterTests(context, path).filter { now - it.t <= maxAgeMs && it.inMah > 0.0 && it.riseMah > 0.0 }
             if (fresh.isEmpty()) continue
-            val pool = CounterPool(path, fresh.size, fresh.sumOf { it.inMah }, fresh.sumOf { it.riseMah }, fresh.maxOf { it.t })
+            // The pool only has a step size when every test in it recorded one (the largest, to stay on the cautious side)
+            val step = if (fresh.all { it.stepMah > 0.0 }) fresh.maxOf { it.stepMah } else 0.0
+            val pool = CounterPool(path, fresh.size, fresh.sumOf { it.inMah }, fresh.sumOf { it.riseMah }, fresh.maxOf { it.t }, step)
             if (best == null || pool.lastT > best.lastT) best = pool
         }
         if (best != null) return best

@@ -557,6 +557,18 @@ object BatteryTests {
             }
         }
 
+        // Smallest counter change seen between two samples. Phones that update the counter slowly can only show
+        // multiples of the real step, so this can read high but never low. 0 when the counter never moved.
+        private fun counterStepMah(): Double {
+            val vals = samples.mapNotNull { it.counterMah }
+            var step = 0.0
+            for (i in 1 until vals.size) {
+                val d = Math.abs(vals[i] - vals[i - 1])
+                if (d > 0.0005 && (step == 0.0 || d < step)) step = d
+            }
+            return step
+        }
+
         private fun counterStepCount(): Int {
             val vals = samples.mapNotNull { it.counterMah }
             var n = 0
@@ -632,7 +644,7 @@ object BatteryTests {
                         activity, result.path,
                         BatteryHistory.CounterTest(
                             System.currentTimeMillis(), c.integratedMah, c.counterMah,
-                            levels.firstOrNull() ?: -1, levels.lastOrNull() ?: -1
+                            levels.firstOrNull() ?: -1, levels.lastOrNull() ?: -1, counterStepMah()
                         )
                     )
                 }
