@@ -1083,7 +1083,7 @@ class MainActivity : AppCompatActivity() {
             }))
         }
         val quiet = h.quietest
-        container.addView(makeRow("Average drain since last launch", if (quiet != null) {
+        container.addView(makeRow("Lowest drain since last launch", if (quiet != null) {
             "%.1f%% per hour (lost %d%% over %.1f h)".format(java.util.Locale.US, quiet.ratePerHour, quiet.dropPct, quiet.hours)
         } else "Needs a few hours since the last launch"))
     }

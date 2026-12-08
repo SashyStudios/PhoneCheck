@@ -541,7 +541,7 @@ object BatteryDiagnostics {
                 steps.add("Run the Stress Test below to confirm how the battery behaves under load.")
             }
             Verdict.WORN -> steps.add("Battery replacement is the real fix. Most phone batteries need replacing once capacity falls below about 80%.")
-            Verdict.DRAINING -> steps.add("Check your phone's battery usage screen for the app using the most, restart the phone, and update apps. If idle drain stays high with nothing running, the battery may be failing.")
+            Verdict.DRAINING -> steps.add("Check your phone's battery usage screen for the app using the most, restart the phone, and update apps. If the lowest drain since last launch stays high with nothing running, the battery may be failing.")
             Verdict.NORMAL_AGING -> steps.add("Nothing to fix. Avoiding charging to 100% every night and keeping the phone out of heat slows wear.")
             Verdict.HEALTHY -> { }
             Verdict.UNCONFIRMED -> {
