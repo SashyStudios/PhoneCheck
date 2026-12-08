@@ -557,6 +557,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeRow("API Level", Build.VERSION.SDK_INT.toString()))
         container.addView(makeRow("Security Patch", Build.VERSION.SECURITY_PATCH, includeInShare = false))
         container.addView(makeRow("Build Type", Build.TYPE))
+        container.addView(makeSettingsRow("Open About phone", android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS))
         container.addView(makeDivider())
 
         // BATTERY (moved up to sit right after Device)
@@ -624,6 +625,7 @@ class MainActivity : AppCompatActivity() {
         storageBody.addView(makeRow("Total Internal", "${totalStorageGb} GB"))
         storageBody.addView(makeRow("Used", "${usedStorageGb} GB (${storagePct}%)"))
         storageBody.addView(makeRow("Free", "${freeStorageGb} GB"))
+        storageBody.addView(makeSettingsRow("Open storage settings", android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
         storageSec.setSummary("${totalStorageGb} GB total, ${storagePct}% used")
         container.addView(makeDivider())
 
@@ -1120,6 +1122,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(makeRow("Lowest drain since last launch", if (quiet != null) {
             "%.1f%% per hour (lost %d%% over %.1f h)".format(java.util.Locale.US, quiet.ratePerHour, quiet.dropPct, quiet.hours)
         } else "Needs a few hours since the last launch"))
+        container.addView(makeSettingsRow("Open battery usage", Intent.ACTION_POWER_USAGE_SUMMARY, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS))
     }
 
     private fun makeBatteryButton(label: String, bg: String, onClick: () -> Unit, marginStart: Int, marginEnd: Int) = Button(this).apply {
@@ -1477,6 +1480,51 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 // no browser installed
             }
+        }
+    }
+
+    /**
+     * Tries each Settings action in turn, then the main Settings page, then tells the user.
+     * UI only: nothing here touches the share text.
+     */
+    private fun openSettings(vararg actions: String) {
+        val order = actions.toList() + listOf(android.provider.Settings.ACTION_SETTINGS)
+        for (action in order) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: android.content.ActivityNotFoundException) {
+                // try the next one
+            } catch (e: SecurityException) {
+                // try the next one
+            }
+        }
+        Toast.makeText(this, "Settings could not be opened", Toast.LENGTH_SHORT).show()
+    }
+
+    // A tappable "Open ..." row. Deliberately not built with makeRow, so it never reaches any share text.
+    private fun makeSettingsRow(text: String, vararg actions: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dpPx(48)
+            setPadding(0, 6, 0, 6)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(TextView(this@MainActivity).apply {
+                this.text = text; textSize = 12f; setTextColor(Color.parseColor("#00FF88"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+            addView(TextView(this@MainActivity).apply {
+                this.text = "›"; textSize = 20f; setTextColor(Color.parseColor("#00FF88")); setPadding(dpPx(12), 0, dpPx(4), 0)
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+            isClickable = true
+            isFocusable = true
+            val tv = android.util.TypedValue()
+            if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) foreground = getDrawable(tv.resourceId)
+            contentDescription = "$text, opens system settings"
+            setOnClickListener { openSettings(*actions) }
         }
     }
 
