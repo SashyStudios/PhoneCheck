@@ -1366,6 +1366,11 @@ class MainActivity : AppCompatActivity() {
             importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         header.addView(titleColumn, 0)
+        // The share icon keeps its own tap, now with a full-size target and a spoken label
+        (header.getChildAt(1) as TextView).apply {
+            minWidth = dpPx(48); minHeight = dpPx(48); gravity = android.view.Gravity.CENTER
+            contentDescription = "Share $title"
+        }
         header.addView(chevron)
         header.minimumHeight = dpPx(48)
 
