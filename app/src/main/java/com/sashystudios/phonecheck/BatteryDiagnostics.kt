@@ -469,7 +469,7 @@ object BatteryDiagnostics {
         }
 
         if (drainingWhilePlugged && signedNowMa != null) {
-            reasons.add("The phone is losing charge (${fmtMa(Math.abs(signedNowMa))}) even though it is plugged in. The charger or cable cannot keep up with the phone's load.")
+            reasons.add(losingChargeReason(BatteryTests.sessionCharge, Math.abs(signedNowMa)))
         } else if (slowCharge && watts != null) {
             val where = if (onWireless) "wirelessly" else "from a wall adapter"
             reasons.add("Charging $where at ${fmtW(watts)}, which is slow. Run the Charging Test below to see whether the cable, charger or port is the cause.")
@@ -604,6 +604,23 @@ object BatteryDiagnostics {
     // ─────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * "Losing charge" reason. When a Charging Test from this session also saw the phone losing charge, it
+     * quotes that test's average (the same figure the Wired Test line shows). Otherwise it quotes the live reading.
+     */
+    internal fun losingChargeReason(session: BatteryTests.SessionCharge?, liveMa: Double): String {
+        val tail = "The charger or cable cannot keep up with the phone's load."
+        if (session != null && session.finding == BatteryTests.ChargeFinding.DRAINING) {
+            val avg = when {
+                session.avgWatts != null -> fmtW(session.avgWatts)
+                session.avgMa != null -> fmtMa(session.avgMa)
+                else -> null
+            }
+            if (avg != null) return "The phone lost charge during the test ($avg on average) even though it was plugged in. $tail"
+        }
+        return "The phone is losing charge (${fmtMa(liveMa)}) right now even though it is plugged in. $tail"
+    }
 
     /** True once any Charging Test (wired or wireless) has been run and saved on this phone. */
     private fun chargingTestEverRan(context: Context): Boolean =

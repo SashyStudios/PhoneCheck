@@ -82,6 +82,12 @@ object BatteryTests {
         }
     }
 
+    /** The averages of the last Charging Test finished in this app session (not saved to disk). */
+    class SessionCharge(val finding: ChargeFinding, val avgMa: Double?, val avgWatts: Double?)
+
+    @Volatile
+    var sessionCharge: SessionCharge? = null
+
     /** Counter Check line for a test where the charge counter stepped too few times to compare. */
     internal fun tooFewStepsLine(startLevel: Int): String =
         if (startLevel > 80) {
@@ -600,6 +606,7 @@ object BatteryTests {
             BatteryHistory.record(activity, latest)
 
             val result = buildResult()
+            sessionCharge = SessionCharge(result.finding, result.avgMa, result.avgWatts)
             counterResult?.let { c ->
                 if (c.finding != "INCONCLUSIVE") {
                     // Kept per path; the last 5 valid tests are pooled when the result is used
@@ -636,7 +643,8 @@ object BatteryTests {
             val path: String,
             val avgWatts: Double?,
             val details: List<String>,
-            val steps: List<String>
+            val steps: List<String>,
+            val avgMa: Double? = null
         )
 
         private fun buildResult(): Result {
@@ -830,7 +838,7 @@ object BatteryTests {
                 steps.add("The charger was no longer detected at the end of the test.")
             }
 
-            return Result(finding, path, avgW, details, steps)
+            return Result(finding, path, avgW, details, steps, avgMa)
         }
     }
 

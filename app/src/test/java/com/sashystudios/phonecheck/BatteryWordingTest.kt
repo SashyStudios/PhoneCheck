@@ -40,6 +40,22 @@ class BatteryWordingTest {
     }
 
     @Test
+    fun losingCharge_withSessionTest_citesTestAverage() {
+        val s = BatteryTests.SessionCharge(BatteryTests.ChargeFinding.DRAINING, -323.0, -1.3)
+        val text = BatteryDiagnostics.losingChargeReason(s, 323.0)
+        assertTrue(text.contains("during the test"))
+        assertTrue(text.contains("-1.3 W"))
+        assertFalse(text.contains("right now"))
+    }
+
+    @Test
+    fun losingCharge_withoutSessionTest_citesLiveReading() {
+        val text = BatteryDiagnostics.losingChargeReason(null, 323.0)
+        assertTrue(text.contains("323 mA"))
+        assertTrue(text.contains("right now"))
+    }
+
+    @Test
     fun tooFewSteps_exactly80_isNotAbove80() {
         assertTrue(BatteryTests.tooFewStepsLine(80).startsWith("Counter Check: too little charge"))
     }
